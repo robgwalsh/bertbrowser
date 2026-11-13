@@ -261,6 +261,10 @@ behavior - this table only says where.
   allocation counts are deterministic. `bb-ffi` wraps mimalloc to count the bytes Rust holds, only under a
   measurement (`bb_allocator_start_counting`; off, one relaxed load per call): mimalloc cannot say, because
   its counters want a stats build and on Windows `mi_process_info`'s "commit" is the whole process's private bytes.
+  **mimalloc (v3) collects one thread's heap at a time**, and a block freed by another thread goes back only when
+  its owner collects: rows a worker built and the UI thread dropped stayed committed until that worker ran again
+  (~25 MB). Hence the pool's idle hook and `tidy_all` (`bb-app/src/pool.rs`); a long-lived thread that builds big
+  things for others needs the same. Where private bytes actually are: `PrivateBreakdown` in every memory reading.
 - **Single instance**: mutex `Local\BertBrowser.<sid>` decides who is first; the first copy listens on
   `instance.pipe` for the hand-off (`shell/single_instance.rs`, `core/ipc/instance_endpoint.rs`).
 - **Old C# data is moved, never deleted.** `LegacyData::migrate` (`core/settings/legacy.rs`) runs before
