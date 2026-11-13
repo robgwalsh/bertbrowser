@@ -173,7 +173,7 @@ impl Inner {
             let (fl, fb) = (t.listing.is_flattened, t.listing.is_flat_browse);
             let spec = t.sort_spec();
             let mut rows = rows;
-            rows.sort_by(|a, b| spec.compare(a, b));
+            spec.sort(&mut rows);
             t.listing = t.make_listing(rows, fl, fb);
             t.props_pending = t.needs_props(provider);
             t.version
@@ -506,7 +506,7 @@ impl Inner {
                 }
             }
             if ColumnCatalog::sort_spec(Some(&t.sort_by)).kind == ColumnKind::ShellProperty {
-                rows.sort_by(|a, b| spec.compare(a, b));
+                spec.sort(&mut rows);
             }
             t.version += 1;
             let (fl, fb) = (t.listing.is_flattened, t.listing.is_flat_browse);

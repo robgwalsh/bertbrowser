@@ -152,6 +152,15 @@ impl RowPath {
     }
 }
 
+/// Up to seven attribute letters (R H S A C E L), in the column's order.
+pub struct AttributeLetters([u8; 7], usize);
+
+impl AttributeLetters {
+    pub fn as_slice(&self) -> &[u8] {
+        &self.0[..self.1]
+    }
+}
+
 impl Row {
     pub fn from_entry(entry: &FileEntry) -> Row {
         Row::build(entry, "", None)
@@ -261,24 +270,26 @@ impl Row {
 
     /// `fold_upper(type_name)` order between two rows, without building either name.
     pub fn type_cmp(&self, other: &Row) -> std::cmp::Ordering {
-        fn folded(row: &Row) -> impl Iterator<Item = char> + '_ {
-            let (head, ext, tail) = if row.is_directory {
-                ("FOLDER", "", "")
-            } else {
-                match row.extension() {
-                    "" => ("FILE", "", ""),
-                    ext => ("", ext, " FILE"),
-                }
-            };
-            head.chars()
-                .chain(
-                    ext.chars()
-                        .flat_map(char::to_uppercase)
-                        .map(bb_paths::fold_upper_char),
-                )
-                .chain(tail.chars())
-        }
-        folded(self).cmp(folded(other))
+        self.type_key().cmp(other.type_key())
+    }
+
+    /// What a sort by Type compares, character by character: the type's name folded, without making it.
+    pub fn type_key(&self) -> impl Iterator<Item = char> + '_ {
+        let (head, ext, tail) = if self.is_directory {
+            ("FOLDER", "", "")
+        } else {
+            match self.extension() {
+                "" => ("FILE", "", ""),
+                ext => ("", ext, " FILE"),
+            }
+        };
+        head.chars()
+            .chain(
+                ext.chars()
+                    .flat_map(char::to_uppercase)
+                    .map(bb_paths::fold_upper_char),
+            )
+            .chain(tail.chars())
     }
 
     pub fn from_hit(hit: &SearchHit) -> Row {
@@ -396,24 +407,28 @@ impl Row {
 
     /// Flags as letters, in the order the Attributes column shows them.
     pub fn attributes_text(&self) -> String {
-        if self.attributes == 0 {
-            return String::new();
-        }
-        let mut text = String::new();
+        let letters = self.attribute_letters();
+        letters.as_slice().iter().map(|&b| b as char).collect()
+    }
+
+    /// The attributes column's letters, on the stack: what a sort by it compares, n log n times.
+    pub fn attribute_letters(&self) -> AttributeLetters {
+        let mut out = AttributeLetters([0; 7], 0);
         for (bit, letter) in [
-            (READONLY, 'R'),
-            (HIDDEN, 'H'),
-            (SYSTEM, 'S'),
-            (ARCHIVE, 'A'),
-            (COMPRESSED, 'C'),
-            (ENCRYPTED, 'E'),
-            (REPARSE_POINT, 'L'),
+            (READONLY, b'R'),
+            (HIDDEN, b'H'),
+            (SYSTEM, b'S'),
+            (ARCHIVE, b'A'),
+            (COMPRESSED, b'C'),
+            (ENCRYPTED, b'E'),
+            (REPARSE_POINT, b'L'),
         ] {
             if self.attributes & bit != 0 {
-                text.push(letter);
+                out.0[out.1] = letter;
+                out.1 += 1;
             }
         }
-        text
+        out
     }
 
     pub fn size_sort_key(&self) -> i64 {

@@ -8,5 +8,6 @@ mod features;
 mod ops;
 mod panes;
 mod pool;
+mod sort;
 mod system_seams;
 mod tools;

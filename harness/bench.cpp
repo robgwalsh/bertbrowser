@@ -181,7 +181,11 @@ void Runner::bench_fixture(const std::wstring& rest) {
     for (const auto& p : bb::core::split(require(rest, "bench-fixture"), L' ')) {
         if (!p.empty()) parts.push_back(p);
     }
-    if (parts.size() < 2 || parts.size() > 3) throw FormatError("bench-fixture wants '<files> <dirs> [dir]'.");
+    // `varied` gives each file its own length and modified time, scattered rather than in name order, so a sort
+    // by Size or Modified is a real sort: with every file alike, those were ties broken by an already sorted name.
+    const bool varied = !parts.empty() && bb::core::iequals(parts.back(), L"varied");
+    if (varied) parts.pop_back();
+    if (parts.size() < 2 || parts.size() > 3) throw FormatError("bench-fixture wants '<files> <dirs> [dir] [varied]'.");
     const int files = number(parts[0], "bench-fixture");
     const int dirs = number(parts[1], "bench-fixture");
     const fs::path root = sandbox_.require_inside(parts.size() == 3 ? parts[2] : L"Bench", "bench-fixture");
@@ -204,9 +208,38 @@ void Runner::bench_fixture(const std::wstring& rest) {
         }
         HANDLE h = CreateFileW((folder / file).c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
         if (h == INVALID_HANDLE_VALUE) throw std::runtime_error("cannot create " + to_utf8((folder / file).wstring()));
+        if (varied) {
+            // A length up to 64 KB and a time within a year, both a fixed scramble of the index: deterministic,
+            // and nowhere near name order. SetEndOfFile writes nothing.
+            LARGE_INTEGER length{};
+            length.QuadPart = (static_cast<int64_t>(i) * 7919) % 65536;
+            SetFilePointerEx(h, length, nullptr, FILE_BEGIN);
+            SetEndOfFile(h);
+        }
         CloseHandle(h);
     }
     Sandbox::stamp(root);
+    if (varied) {
+        for (int i = 0; i < files; ++i) {
+            wchar_t file[32];
+            swprintf_s(file, L"f%05d%ls", i, cycle[i % 8]);
+            fs::path folder = root;
+            if (dirs != 0) {
+                wchar_t dn[16];
+                swprintf_s(dn, L"D%03d", i % dirs);
+                folder = root / dn;
+            }
+            HANDLE h = CreateFileW((folder / file).c_str(), FILE_WRITE_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr,
+                                   OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+            if (h == INVALID_HANDLE_VALUE) continue;
+            // 2024-01-01 plus a scrambled number of minutes under a year.
+            ULARGE_INTEGER t{};
+            t.QuadPart = 133485408000000000ull + static_cast<uint64_t>((static_cast<int64_t>(i) * 104729) % 525600) * 600000000ull;
+            const FILETIME ft{t.LowPart, t.HighPart};
+            SetFileTime(h, nullptr, nullptr, &ft);
+            CloseHandle(h);
+        }
+    }
     say("# bench fixture: " + std::to_string(files) + " files in " + std::to_string(std::max(dirs, 1)) + " folder(s) under " +
         to_utf8(root.wstring()));
 }

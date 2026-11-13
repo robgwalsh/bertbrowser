@@ -5,7 +5,9 @@
 # "it was instant with forty files" operation that goes quadratic without anyone noticing. Invert
 # and "select files" are here because they choose rows one at a time where select-all does not.
 
-bench-fixture 10000 0 Flat
+# Varied lengths and times, so Size and Modified are real sorts; Name comes off disk already in order, as
+# it does on NTFS.
+bench-fixture 10000 0 Flat varied
 go Flat
 assert-count 10000
 # The first sort of a session pays for itself once (JIT and first-use setup, ~110 ms) whichever

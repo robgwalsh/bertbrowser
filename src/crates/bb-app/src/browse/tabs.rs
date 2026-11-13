@@ -1126,7 +1126,7 @@ impl Inner {
         let count = if streamed {
             let spec = t.sort_spec();
             let mut rows: Vec<Arc<Row>> = t.listing.source_rows().to_vec();
-            rows.sort_by(|a, b| spec.compare(a, b));
+            spec.sort(&mut rows);
             let count = rows.len();
             t.is_loading = false;
             t.selection.clear();
@@ -1629,7 +1629,7 @@ enum Kind {
 fn resort(t: &mut TabData) {
     let spec = t.sort_spec();
     let mut rows: Vec<Arc<crate::browse::rows::Row>> = t.listing.source_rows().to_vec();
-    rows.sort_by(|a, b| spec.compare(a, b));
+    spec.sort(&mut rows);
     t.version += 1;
     t.listing = t.make_listing(rows, t.is_flattened, t.is_flat_browse);
 }

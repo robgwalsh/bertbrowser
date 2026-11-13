@@ -49,3 +49,100 @@ fn fold_upper_cmp_orders_as_the_folded_strings_do() {
         }
     }
 }
+
+/// A sort compares names by their keys (`natural_sort_key`), a single row placed into a sorted list by
+/// `natural_cmp`: the two must never disagree, or the same folder would order two ways. Pairs drawn from
+/// pieces that exercise what `StrCmpLogicalW` treats specially: digits as numbers (leading zeros, long runs),
+/// case and width, punctuation it weighs lightly, accents, the Kelvin sign, and names that are prefixes.
+#[test]
+fn natural_sort_keys_agree_with_natural_cmp() {
+    let pieces = [
+        "",
+        "a",
+        "A",
+        "b",
+        "z",
+        "Z",
+        "0",
+        "00",
+        "1",
+        "01",
+        "2",
+        "9",
+        "10",
+        "010",
+        "99",
+        "100",
+        "007",
+        "1234567890123456789012",
+        "-",
+        "_",
+        ".",
+        " ",
+        "'",
+        "~",
+        "(",
+        ")",
+        "[",
+        "+",
+        "é",
+        "e",
+        "E",
+        "É",
+        "ä",
+        "ae",
+        "ß",
+        "ss",
+        "\u{212A}",
+        "k",
+        "K",
+        "ｆ",
+        "f",
+        "日本",
+        "ü",
+        "Ω",
+        ".txt",
+        ".TXT",
+        " (2)",
+        "-copy",
+        "v1.2",
+        "v1.10",
+    ];
+    let mut seed: u64 = 0x9E37_79B9_7F4A_7C15;
+    let mut next = |n: usize| {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        (seed % n as u64) as usize
+    };
+    let mut name = || {
+        let parts = 1 + next(4);
+        (0..parts)
+            .map(|_| pieces[next(pieces.len())])
+            .collect::<String>()
+    };
+    let key = |s: &str| {
+        let wide: Vec<u16> = s.encode_utf16().collect();
+        let mut out = Vec::new();
+        assert!(
+            bb_paths::natural_sort_key(&wide, &mut out),
+            "no key for {s:?}"
+        );
+        out
+    };
+    let mut disagreements = Vec::new();
+    for _ in 0..50_000 {
+        let (a, b) = (name(), name());
+        let by_cmp = natural_cmp(&a, &b);
+        let by_key = key(&a).cmp(&key(&b));
+        if by_cmp != by_key {
+            disagreements.push(format!("{a:?} vs {b:?}: cmp {by_cmp:?}, key {by_key:?}"));
+        }
+    }
+    assert!(
+        disagreements.is_empty(),
+        "{} of 50,000 pairs disagree, e.g. {:#?}",
+        disagreements.len(),
+        &disagreements[..disagreements.len().min(12)]
+    );
+}

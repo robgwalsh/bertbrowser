@@ -27,6 +27,71 @@ pub fn natural_cmp(a: &str, b: &str) -> Ordering {
     })
 }
 
+/// `natural_cmp` over names already encoded: each NUL-terminated UTF-16 (a sort encodes every name once).
+pub fn natural_cmp_wide(a: &[u16], b: &[u16]) -> Ordering {
+    debug_assert!(a.contains(&0) && b.contains(&0), "NUL-terminated");
+    compare(a, b)
+}
+
+/// Appends `name`'s sort key: bytes that, compared as bytes, order names as `natural_cmp` does. Windows makes it
+/// (`LCMapStringEx`, the user's locale, case ignored, digits as numbers: the flags `StrCmpLogicalW` compares
+/// with), so a sort pays for the locale's rules once per name instead of once per comparison.
+/// `natural_sort_keys_agree_with_natural_cmp` holds the two together. False when Windows would not make one.
+pub fn natural_sort_key(name: &[u16], out: &mut Vec<u8>) -> bool {
+    use windows_sys::Win32::Globalization::{
+        LCMAP_SORTKEY, LCMapStringEx, NORM_IGNORECASE, SORT_DIGITSASNUMBERS,
+    };
+    const FLAGS: u32 = LCMAP_SORTKEY | NORM_IGNORECASE | SORT_DIGITSASNUMBERS;
+    if name.is_empty() {
+        return true; // no key at all, which sorts before every other, as "" does
+    }
+    let len = name.len() as i32;
+    let start = out.len();
+    // A key is rarely more than a few bytes per character; asked for the size only when that is short.
+    let mut room = name.len() * 6 + 16;
+    for _ in 0..2 {
+        out.resize(start + room, 0);
+        // SAFETY: `name` holds `len` units; the destination has `room` bytes (counted in bytes for a sort key).
+        let written = unsafe {
+            LCMapStringEx(
+                std::ptr::null(),
+                FLAGS,
+                name.as_ptr(),
+                len,
+                out[start..].as_mut_ptr().cast(),
+                room as i32,
+                std::ptr::null(),
+                std::ptr::null(),
+                0,
+            )
+        };
+        if written > 0 {
+            out.truncate(start + written as usize);
+            return true;
+        }
+        // SAFETY: the same arguments, asking only for the size.
+        let needed = unsafe {
+            LCMapStringEx(
+                std::ptr::null(),
+                FLAGS,
+                name.as_ptr(),
+                len,
+                std::ptr::null_mut(),
+                0,
+                std::ptr::null(),
+                std::ptr::null(),
+                0,
+            )
+        };
+        if needed <= 0 {
+            break;
+        }
+        room = needed as usize;
+    }
+    out.truncate(start);
+    false
+}
+
 fn fill(buffer: &mut Vec<u16>, s: &str) {
     buffer.clear();
     buffer.extend(s.encode_utf16());

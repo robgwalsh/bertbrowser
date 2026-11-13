@@ -10,7 +10,7 @@ publish.workspace = true
 doctest = false
 
 [dependencies]
-windows-sys = { workspace = true, features = ["Win32_Storage_FileSystem", "Win32_UI_Shell"] }
+windows-sys = { workspace = true, features = ["Win32_Globalization", "Win32_Storage_FileSystem", "Win32_UI_Shell"] }
 bb-workspace-hack = { version = "0.1", path = "../bb-workspace-hack" }
 
 [dev-dependencies]
