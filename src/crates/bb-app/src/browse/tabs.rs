@@ -220,7 +220,9 @@ impl Inner {
         let cell = self.tab(tab)?;
         {
             let t = lock(&cell);
-            if path.eq_ignore_ascii_case(&t.path) {
+            // The same folder is a no-op, unless the tab holds the path without its rows (restored behind
+            // another and never shown): then this is the first listing it gets.
+            if path.eq_ignore_ascii_case(&t.path) && !(t.dormant && t.reload_on_wake) {
                 return Ok(());
             }
         }
@@ -314,14 +316,17 @@ impl Inner {
                 .unwrap_or(0.0);
             t.watcher = None;
         }
-        let watcher = self.start_watching(id, &path);
-        lock(cell).watcher = watcher;
+        // A hidden tab watches nothing; it starts when it is shown.
+        if !lock(cell).dormant {
+            let watcher = self.start_watching(id, &path);
+            lock(cell).watcher = watcher;
+        }
         self.compare_tab_moved(id, &path);
         self.hub.emit(AppEvent::TabChanged { tab: id });
         self.refresh_view(id);
     }
 
-    fn start_watching(self: &Arc<Self>, tab: TabId, path: &str) -> Option<DirWatcher> {
+    pub(crate) fn start_watching(self: &Arc<Self>, tab: TabId, path: &str) -> Option<DirWatcher> {
         let weak: Weak<Inner> = Arc::downgrade(self);
         let on_quiet: Arc<dyn Fn() + Send + Sync> = Arc::new(move || {
             if let Some(inner) = weak.upgrade() {
@@ -342,6 +347,13 @@ impl Inner {
         let (generation, token, kind) = {
             let mut t = lock(&cell);
             if t.path.is_empty() {
+                return;
+            }
+            // Not on screen: the reload happens when it is shown, once, however many were asked for.
+            if t.dormant {
+                t.reload_on_wake = true;
+                drop(t);
+                self.hub.emit(AppEvent::TabChanged { tab });
                 return;
             }
             t.generation += 1;
@@ -529,7 +541,7 @@ impl Inner {
 
     // ---- the watcher merge ----
 
-    fn merge_directory(self: &Arc<Self>, tab: TabId) {
+    pub(crate) fn merge_directory(self: &Arc<Self>, tab: TabId) {
         let Ok(cell) = self.tab(tab) else { return };
         let include_hidden = self.include_hidden();
         let (path, generation, listing) = {

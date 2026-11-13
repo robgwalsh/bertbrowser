@@ -3,6 +3,7 @@
 
 mod app;
 mod common;
+mod dormant;
 mod features;
 mod ops;
 mod panes;

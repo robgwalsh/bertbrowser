@@ -98,6 +98,13 @@ pub(crate) struct TabData {
     /// cancels both, and `cancel` is what says the results no longer belong on screen.
     pub search_stop: CancelToken,
     pub watcher: Option<DirWatcher>,
+    /// Not on screen (not its pane's active tab): its rows are kept, but its folder is not watched and a
+    /// reload asked for meanwhile waits until it is shown (`sync_dormancy`). A tab a session restores
+    /// behind another starts this way, unlisted, so a launch lists only what is on screen.
+    pub dormant: bool,
+    /// A reload was asked for while dormant, or the tab has never been listed: showing it reloads rather
+    /// than merging what changed into the rows it has.
+    pub reload_on_wake: bool,
     /// The columns this tab shows; None is the catalogue default. Arranged here (`columns_customized`)
     /// or inherited from the saved default.
     pub columns: Option<Vec<ColumnSetting>>,
@@ -169,6 +176,8 @@ impl TabData {
             cancel: CancelToken::new(),
             search_stop: CancelToken::new(),
             watcher: None,
+            dormant: false,
+            reload_on_wake: false,
             columns: settings.file_list_columns.clone(),
             columns_customized: false,
             props: HashMap::new(),
@@ -626,18 +635,64 @@ impl Inner {
                 mine.side_pane = t.side_pane;
             }
             init(&mut lock(&cell));
-            shell.tabs.insert(id, cell);
             let p = shell.panes.get_mut(&pane).ok_or(AppError::Stale)?;
             p.tabs.push(id);
             if activate || p.active.is_none() {
                 p.active = Some(id);
+            } else {
+                // Opened behind another tab (a restored session, Open in new tab in the background): it
+                // is listed when it is first shown.
+                lock(&cell).dormant = true;
             }
+            shell.tabs.insert(id, cell);
         }
         self.hub.emit(AppEvent::LayoutChanged);
         if !path.is_empty() {
             self.navigate(id, path)?;
         }
+        self.sync_dormancy();
         Ok(id)
+    }
+
+    /// Puts to sleep every tab that is no longer on screen and wakes every one that now is. Called after
+    /// anything that changes a pane's active tab. A hidden tab stops watching its folder and keeps its
+    /// rows; shown again, it starts watching and merges what changed meanwhile (keeping its selection and
+    /// scroll), or reloads if it was never listed or a reload was asked for while it slept.
+    pub(crate) fn sync_dormancy(self: &Arc<Self>) {
+        let tabs: Vec<(TabId, TabCell, bool)> = {
+            let shell = lock(&self.shell);
+            shell
+                .tabs
+                .iter()
+                .map(|(id, cell)| {
+                    let pane = lock(cell).pane;
+                    let shown = shell.panes.get(&pane).and_then(|p| p.active) == Some(*id);
+                    (*id, cell.clone(), shown)
+                })
+                .collect()
+        };
+        for (id, cell, shown) in tabs {
+            let mut t = lock(&cell);
+            if !shown && !t.dormant {
+                t.dormant = true;
+                t.watcher = None;
+            } else if shown && t.dormant {
+                t.dormant = false;
+                let reload = std::mem::take(&mut t.reload_on_wake);
+                let path = t.path.clone();
+                drop(t);
+                if path.is_empty() {
+                    continue;
+                }
+                let watcher = self.start_watching(id, &path);
+                lock(&cell).watcher = watcher;
+                if reload {
+                    self.refresh_view(id);
+                } else {
+                    self.schedule(move |inner| inner.merge_directory(id));
+                }
+            }
+        }
     }
 
     pub(crate) fn close_tab(self: &Arc<Self>, tab: TabId) -> AppResult<()> {
@@ -684,11 +739,12 @@ impl Inner {
                 }
             }
         }
+        self.sync_dormancy();
         self.hub.emit(AppEvent::LayoutChanged);
         Ok(())
     }
 
-    pub(crate) fn activate_tab(&self, tab: TabId) -> AppResult<()> {
+    pub(crate) fn activate_tab(self: &Arc<Self>, tab: TabId) -> AppResult<()> {
         {
             let mut shell = lock(&self.shell);
             let pane = lock(shell.tabs.get(&tab).ok_or(AppError::Stale)?).pane;
@@ -696,11 +752,12 @@ impl Inner {
             p.active = Some(tab);
             shell.active_pane = pane;
         }
+        self.sync_dormancy();
         self.hub.emit(AppEvent::LayoutChanged);
         Ok(())
     }
 
-    pub(crate) fn step_tab(&self, pane: PaneId, step: i64) -> AppResult<()> {
+    pub(crate) fn step_tab(self: &Arc<Self>, pane: PaneId, step: i64) -> AppResult<()> {
         {
             let mut shell = lock(&self.shell);
             let p = shell.panes.get_mut(&pane).ok_or(AppError::Stale)?;
@@ -715,6 +772,7 @@ impl Inner {
             let next = (((current as i64 + step) % n) + n) % n;
             p.active = Some(p.tabs[next as usize]);
         }
+        self.sync_dormancy();
         self.hub.emit(AppEvent::LayoutChanged);
         Ok(())
     }

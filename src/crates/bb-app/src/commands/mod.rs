@@ -736,7 +736,7 @@ impl Inner {
         }
     }
 
-    fn goto_tab(&self, pane: PaneId, slot: usize) -> AppResult<()> {
+    fn goto_tab(self: &Arc<Self>, pane: PaneId, slot: usize) -> AppResult<()> {
         let target = lock(&self.shell).panes.get(&pane).map(|p| {
             // A slot past the end lands on the last tab.
             p.tabs

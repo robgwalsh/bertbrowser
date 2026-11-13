@@ -2,9 +2,11 @@
 //! notification and a stop event; a burst of changes is one callback, `debounce` after the last.
 //! The notification carries no detail on purpose: the tab re-lists and diffs, which is what makes an
 //! overflowed buffer a non-event.
+//!
+//! Stopping never waits for the thread: a tab stops watching whenever it is hidden or closed, on the UI
+//! thread. The stop event is shared, so whichever of the two lets go of it last closes it.
 
 use std::sync::Arc;
-use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use windows_sys::Win32::Foundation::{
@@ -20,8 +22,17 @@ use windows_sys::Win32::System::Threading::{
 };
 
 pub struct DirWatcher {
-    stop: usize,
-    thread: Option<JoinHandle<()>>,
+    stop: Arc<StopEvent>,
+}
+
+/// The event that tells the thread to end, closed once neither side holds it.
+struct StopEvent(usize);
+
+impl Drop for StopEvent {
+    fn drop(&mut self) {
+        // SAFETY: ours, and nothing else holds it once the last owner lets go.
+        unsafe { CloseHandle(self.0 as HANDLE) };
+    }
 }
 
 impl DirWatcher {
@@ -55,35 +66,29 @@ impl DirWatcher {
             unsafe { FindCloseChangeNotification(change) };
             return None;
         }
-        let (change_bits, stop_bits) = (change as usize, stop as usize);
-        let thread = std::thread::Builder::new()
+        let stop = Arc::new(StopEvent(stop as usize));
+        let change_bits = change as usize;
+        let theirs = stop.clone();
+        let spawned = std::thread::Builder::new()
             .name("bb-watch".into())
-            .spawn(move || watch_loop(change_bits, stop_bits, debounce, on_quiet))
-            .ok();
-        let Some(thread) = thread else {
-            // SAFETY: both handles are ours and unused.
-            unsafe {
-                FindCloseChangeNotification(change);
-                CloseHandle(stop);
-            }
+            .spawn(move || watch_loop(change_bits, &theirs, debounce, on_quiet));
+        if spawned.is_err() {
+            // SAFETY: the notification is ours and unused; the event closes with `stop`.
+            unsafe { FindCloseChangeNotification(change) };
             return None;
-        };
-        Some(DirWatcher {
-            stop: stop_bits,
-            thread: Some(thread),
-        })
+        }
+        Some(DirWatcher { stop })
     }
 }
 
 fn watch_loop(
     change_bits: usize,
-    stop_bits: usize,
+    stop: &StopEvent,
     debounce: Duration,
     on_quiet: Arc<dyn Fn() + Send + Sync>,
 ) {
     let change = change_bits as HANDLE;
-    let stop = stop_bits as HANDLE;
-    let handles = [change, stop];
+    let handles = [change, stop.0 as HANDLE];
     let mut deadline: Option<Instant> = None;
     loop {
         let timeout = match deadline {
@@ -109,12 +114,8 @@ fn watch_loop(
 
 impl Drop for DirWatcher {
     fn drop(&mut self) {
-        // SAFETY: the stop event outlives the thread, which is joined before it is closed.
-        unsafe { SetEvent(self.stop as HANDLE) };
-        if let Some(thread) = self.thread.take() {
-            let _ = thread.join();
-        }
-        // SAFETY: the thread has ended.
-        unsafe { CloseHandle(self.stop as HANDLE) };
+        // SAFETY: the event is open while this side holds it. The thread sees it, ends, and lets go of its
+        // share; a callback already running finishes first, and finds its tab gone or moved on.
+        unsafe { SetEvent(self.stop.0 as HANDLE) };
     }
 }

@@ -191,6 +191,8 @@ impl Inner {
             }
         }
         lock(&self.shell).active_pane = active_pane;
+        // The first tab of each pane was shown while the rest opened; the saved one is shown now.
+        self.sync_dormancy();
         self.hub.emit(AppEvent::LayoutChanged);
         self.hub.emit(AppEvent::PaneChanged { pane: active_pane });
         Ok(true)
@@ -271,7 +273,7 @@ impl Inner {
     }
 
     /// Moves a tab into another pane, activating it there. An emptied pane closes.
-    pub(crate) fn move_tab_to_pane(&self, tab: TabId, target: PaneId) -> AppResult<()> {
+    pub(crate) fn move_tab_to_pane(self: &Arc<Self>, tab: TabId, target: PaneId) -> AppResult<()> {
         let emptied = {
             let mut shell = lock(&self.shell);
             let cell = shell.tabs.get(&tab).cloned().ok_or(AppError::Stale)?;
@@ -302,6 +304,7 @@ impl Inner {
         if let Some(source) = emptied {
             self.close_pane(source)?;
         }
+        self.sync_dormancy();
         self.hub.emit(AppEvent::LayoutChanged);
         Ok(())
     }

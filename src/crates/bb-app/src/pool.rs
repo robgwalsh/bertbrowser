@@ -72,10 +72,11 @@ impl WorkerPool {
                     .spawn(move || work(&receiver))
                     .ok()
             })
-            .collect();
+            .collect::<Vec<_>>();
         let shared = Arc::new(Shared {
             sender: Mutex::new(Some(sender)),
-            count,
+            // The threads that did start: a barrier over more than there are would never open.
+            count: threads.len(),
         });
         let mut pools = POOLS.lock().unwrap_or_else(|p| p.into_inner());
         pools.retain(|p| p.strong_count() > 0);
@@ -136,7 +137,7 @@ fn work(receiver: &Mutex<Receiver<Job>>) {
 /// Has every worker of every live pool run the idle hook with `force`, and waits up to `timeout` for them. A
 /// measurement's, so that what workers hold for others' frees is handed back before memory is read. Each
 /// worker takes exactly one of the jobs, because each job holds its worker at the barrier until all have one.
-/// False when some worker was busy past the timeout.
+/// False when some worker was busy past the timeout. A pool that has shut down is passed over.
 pub fn tidy_all(timeout: Duration) -> bool {
     let pools: Vec<Arc<Shared>> = POOLS
         .lock()
@@ -146,16 +147,23 @@ pub fn tidy_all(timeout: Duration) -> bool {
         .collect();
     let mut all = true;
     for pool in pools {
-        let barrier = Arc::new(Barrier::new(pool.count));
         let (done, finished) = channel::<()>();
-        for _ in 0..pool.count {
-            let barrier = barrier.clone();
-            let done = done.clone();
-            pool.send(Box::new(move || {
-                barrier.wait();
-                run_hook(true);
-                let _ = done.send(());
-            }));
+        {
+            // All of a pool's jobs or none: a barrier short of one job would hold its workers for good.
+            let sender = pool.sender.lock().unwrap_or_else(|p| p.into_inner());
+            let Some(sender) = sender.as_ref().filter(|_| pool.count > 0) else {
+                continue;
+            };
+            let barrier = Arc::new(Barrier::new(pool.count));
+            for _ in 0..pool.count {
+                let barrier = barrier.clone();
+                let done = done.clone();
+                let _ = sender.send(Box::new(move || {
+                    barrier.wait();
+                    run_hook(true);
+                    let _ = done.send(());
+                }));
+            }
         }
         drop(done);
         let deadline = std::time::Instant::now() + timeout;
