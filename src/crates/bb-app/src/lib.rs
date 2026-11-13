@@ -44,6 +44,7 @@ pub use config::{AppConfig, Fakes};
 pub use events::{AppEvent, EventSink, Model};
 pub use ids::{AppError, AppResult, OpId, PaneId, TabId};
 pub use ops::launching::is_launch_command;
+pub use pool::{IDLE_TIDY, IdleHook, set_idle_hook, tidy_all};
 pub use requests::remaining_after_start;
 pub use seams::{
     AppConflictPrompt, ElevatedRunner, ElevationLauncher, HarnessProbes, LaunchRequest,

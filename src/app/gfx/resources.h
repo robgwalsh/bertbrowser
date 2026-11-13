@@ -7,7 +7,8 @@
 namespace bb::gfx {
 
 struct Resources {
-    explicit Resources(GfxDevice& d, size_t layout_capacity = 4096)
+    // 1536 layouts: a full repaint of two panes of a flat view (~500 cells each) and the tree, with room over.
+    explicit Resources(GfxDevice& d, size_t layout_capacity = 1536)
         : dev(d), palette(d), text(d.dwrite()), layouts(text, layout_capacity) {}
 
     // After GfxDevice::recreate(): the DirectWrite factory may be new, device resources certainly are.

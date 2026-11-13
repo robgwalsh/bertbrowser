@@ -157,17 +157,17 @@ typedef struct BbLaunch BbLaunch;
 // stays valid until the last reference is released.
 typedef struct BbListing BbListing;
 
-// A borrowed UTF-16 string view. Not NUL-terminated.
-typedef struct BbStr {
-  const uint16_t *ptr;
-  uint32_t len;
-} BbStr;
-
 // A UTF-16 string the caller owns. Free it with `bb_str_free`. `ptr == NULL` means none.
 typedef struct BbOwnedStr {
   uint16_t *ptr;
   uint32_t len;
 } BbOwnedStr;
+
+// A borrowed UTF-16 string view. Not NUL-terminated.
+typedef struct BbStr {
+  const uint16_t *ptr;
+  uint32_t len;
+} BbStr;
 
 // An event delivered to the sink. Rust owns it; call `bb_event_free` when done. `text` is valid
 // until then.
@@ -330,6 +330,10 @@ typedef struct BbPropertyHost {
 #ifdef __cplusplus
 extern "C" {
 #endif // __cplusplus
+
+// Where the process's private bytes are, as JSON (`PrivateBreakdown`). For a measurement: it walks the
+// whole address space. Call it after `bb_allocator_held(true)`.
+enum BbStatus bb_memory_breakdown_json(struct BbOwnedStr *out_json);
 
 // Starts counting the bytes Rust holds, for a measured run. First thing in `main`, since what was allocated
 // before it is not counted and its later free would be.

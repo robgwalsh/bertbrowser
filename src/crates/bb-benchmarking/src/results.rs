@@ -182,4 +182,70 @@ pub struct ProcessStats {
     pub retained_thumbnails: u32,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub peak_working_set_bytes: Option<i64>,
+    /// Where the private bytes are; `None` in a file written before it was recorded.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub breakdown: Option<PrivateBreakdown>,
+}
+
+/// The process's committed private memory by owner, read by walking its address space. Allocator
+/// counters say what is *in use*; this says what is *committed*, which is what private bytes count, so
+/// the gap between the two is what an allocator keeps for itself. `other` is what no allocator here
+/// owns: direct `VirtualAlloc` by Direct3D, WARP, DirectWrite and drivers.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PrivateBreakdown {
+    /// Committed private pages the walk found; close to private bytes, which also counts a little the
+    /// walk cannot see (page tables, copy-on-write pages not yet written).
+    pub committed_bytes: i64,
+    /// Committed in every Windows heap (`GetProcessHeaps`), whether in use or kept free.
+    pub heaps_committed_bytes: i64,
+    /// In use in every Windows heap.
+    pub heaps_allocated_bytes: i64,
+    /// Committed in mimalloc's arenas: what Rust holds plus the pages mimalloc keeps.
+    pub mimalloc_committed_bytes: i64,
+    /// Committed thread stacks.
+    pub stacks_committed_bytes: i64,
+    /// Writable pages of loaded modules (their data sections, written or not).
+    pub image_writable_bytes: i64,
+    /// Every other committed private page.
+    pub other_bytes: i64,
+    /// How many reservations `other_bytes` is spread over, and the largest of them, largest first.
+    pub other_regions: i64,
+    pub other_largest_bytes: Vec<i64>,
+}
+
+impl PrivateBreakdown {
+    /// The field-by-field median of several readings; `None` unless every reading has one.
+    pub fn median<'a>(
+        readings: impl IntoIterator<Item = Option<&'a PrivateBreakdown>>,
+    ) -> Option<PrivateBreakdown> {
+        let all: Option<Vec<&PrivateBreakdown>> = readings.into_iter().collect();
+        let all = all.filter(|a| !a.is_empty())?;
+        let med = |f: fn(&PrivateBreakdown) -> i64| {
+            let mut v: Vec<i64> = all.iter().map(|b| f(b)).collect();
+            v.sort_unstable();
+            let n = v.len();
+            if n % 2 == 1 {
+                v[n / 2]
+            } else {
+                (v[n / 2 - 1] + v[n / 2]) / 2
+            }
+        };
+        Some(PrivateBreakdown {
+            committed_bytes: med(|b| b.committed_bytes),
+            heaps_committed_bytes: med(|b| b.heaps_committed_bytes),
+            heaps_allocated_bytes: med(|b| b.heaps_allocated_bytes),
+            mimalloc_committed_bytes: med(|b| b.mimalloc_committed_bytes),
+            stacks_committed_bytes: med(|b| b.stacks_committed_bytes),
+            image_writable_bytes: med(|b| b.image_writable_bytes),
+            other_bytes: med(|b| b.other_bytes),
+            other_regions: med(|b| b.other_regions),
+            // The middle reading's list, not a per-slot median, which would describe no process.
+            other_largest_bytes: {
+                let mut sorted: Vec<&PrivateBreakdown> = all.clone();
+                sorted.sort_by_key(|b| b.other_bytes);
+                sorted[sorted.len() / 2].other_largest_bytes.clone()
+            },
+        })
+    }
 }

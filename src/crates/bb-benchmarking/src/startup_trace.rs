@@ -107,6 +107,9 @@ pub struct StartupMemory {
     /// Bytes in use in the Windows process heap: the C++ side and the system DLLs, never Rust.
     pub process_heap_bytes: i64,
     pub peak_working_set_bytes: i64,
+    /// Where the private bytes are; `None` in a trace written before it was recorded.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub breakdown: Option<crate::PrivateBreakdown>,
 }
 
 pub struct StartupTraceJson;

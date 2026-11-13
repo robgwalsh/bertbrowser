@@ -309,10 +309,12 @@ HRESULT UiRoot::paint(gfx::Surface& surface) {
     }
     ID2D1DeviceContext* dc = surface.context();
     PaintContext pc{dc, res_, *this, d};
+    res_.layouts.begin_paint();
     dc->PushAxisAlignedClip(d.d2d(), D2D1_ANTIALIAS_MODE_ALIASED);
     pc.fill(all, tok::WindowBackground);
     content_->paint_tree(pc);
     dc->PopAxisAlignedClip();
+    res_.layouts.end_paint();
     const float s = surface.scale();
     const RECT px{static_cast<LONG>(std::floor(d.l * s)), static_cast<LONG>(std::floor(d.t * s)),
                   static_cast<LONG>(std::ceil(d.r * s)), static_cast<LONG>(std::ceil(d.b * s))};

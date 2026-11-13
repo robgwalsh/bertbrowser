@@ -94,11 +94,36 @@ TEST(layout_lru_hits_misses_and_evicts) {
     CHECK_EQ(lru.misses(), 1);
     lru.get({1, 0, 100}, L"alpha changed", font, opt);  // same key, new text: rebuilt
     CHECK_EQ(lru.misses(), 2);
+    lru.end_paint();
+    lru.begin_paint();
     for (uint64_t i = 2; i < 8; ++i) lru.get({i, 0, 100}, L"x", font, opt);
-    CHECK_EQ(lru.size(), 3);  // capped
+    CHECK_EQ(lru.size(), 7);  // the cap is soft: nothing goes while the paint may still need it
+    lru.end_paint();
+    CHECK_EQ(lru.size(), 6);  // ...and at its end only what it drew stays over the cap
+    lru.begin_paint();
+    lru.get({7, 0, 100}, L"x", font, opt);
+    lru.end_paint();
+    CHECK_EQ(lru.size(), 3);  // a small paint lets the cache fall back to its cap, the least recent first
     const size_t misses = lru.misses();
+    lru.get({7, 0, 100}, L"x", font, opt);  // drawn last: kept
+    CHECK_EQ(lru.misses(), misses);
     lru.get({1, 0, 100}, L"alpha changed", font, opt);  // evicted long ago
     CHECK_EQ(lru.misses(), misses + 1);
+}
+
+TEST(layout_lru_never_evicts_what_the_current_paint_drew) {
+    gfx::TextCache text(Env::get().dev->dwrite());
+    gfx::LayoutLru lru(text, 2);
+    gfx::FontSpec font;
+    gfx::LayoutOptions opt;
+    lru.begin_paint();
+    for (uint64_t i = 0; i < 10; ++i) lru.get({i, 0, 100}, L"cell", font, opt);
+    lru.end_paint();
+    lru.begin_paint();
+    const size_t misses = lru.misses();
+    for (uint64_t i = 0; i < 10; ++i) lru.get({i, 0, 100}, L"cell", font, opt);
+    lru.end_paint();
+    CHECK_EQ(lru.misses(), misses);  // a frame bigger than the cap repaints from the cache, not from scratch
 }
 
 TEST(palette_takes_a_count_and_rebuilds_on_loss) {

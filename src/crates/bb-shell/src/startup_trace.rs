@@ -35,11 +35,16 @@ struct Inner {
     instance: String,
     flushed: bool,
     allocator: Option<AllocatorReader>,
+    arena_probe: Option<ArenaProbe>,
 }
 
 /// The bytes Rust holds, with the allocator handing back what it can first when asked. The host's to
 /// supply: the allocator is the staticlib's choice, and this crate's tests run without it.
 pub type AllocatorReader = fn(collect: bool) -> i64;
+
+/// The address of a live block of the allocator's, which tells its arenas from everything else in the
+/// address space (`memory_probe::private_breakdown`). The host's to supply, as the reader is.
+pub type ArenaProbe = fn() -> usize;
 
 pub struct StartupTrace {
     path: Option<PathBuf>,
@@ -74,6 +79,7 @@ impl StartupTrace {
                 instance: "unknown".to_string(),
                 flushed: false,
                 allocator: None,
+                arena_probe: None,
             }),
         }
     }
@@ -110,8 +116,10 @@ impl StartupTrace {
         }
     }
 
-    pub fn set_allocator_reader(&self, reader: AllocatorReader) {
-        self.inner.lock().unwrap().allocator = Some(reader);
+    pub fn set_allocator_reader(&self, reader: AllocatorReader, arena_probe: ArenaProbe) {
+        let mut inner = self.inner.lock().unwrap();
+        inner.allocator = Some(reader);
+        inner.arena_probe = Some(arena_probe);
     }
 
     pub fn set_instance(&self, is_first: bool) {
@@ -150,15 +158,18 @@ impl StartupTrace {
             return false;
         };
         // After every mark is in, so what handing memory back costs is on nobody's clock.
-        let allocator = self.inner.lock().unwrap().allocator;
+        let (allocator, probe) = {
+            let inner = self.inner.lock().unwrap();
+            (inner.allocator, inner.arena_probe)
+        };
         let mut memory = BTreeMap::new();
         memory.insert(
             StartupMemoryPoints::FIRST_LISTING.to_string(),
-            snapshot(allocator, false),
+            snapshot(allocator, probe, false),
         );
         memory.insert(
             StartupMemoryPoints::COLLECTED.to_string(),
-            snapshot(allocator, true),
+            snapshot(allocator, probe, true),
         );
 
         let trace = {
@@ -254,7 +265,11 @@ fn page_faults() -> i64 {
     i64::from(counters.PageFaultCount)
 }
 
-fn snapshot(allocator: Option<AllocatorReader>, collect: bool) -> StartupMemory {
+fn snapshot(
+    allocator: Option<AllocatorReader>,
+    probe: Option<ArenaProbe>,
+    collect: bool,
+) -> StartupMemory {
     use windows_sys::Win32::System::ProcessStatus::{
         GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS_EX,
     };
@@ -279,6 +294,7 @@ fn snapshot(allocator: Option<AllocatorReader>, collect: bool) -> StartupMemory 
         allocator_bytes,
         process_heap_bytes: process_heap_in_use(),
         peak_working_set_bytes: counters.PeakWorkingSetSize as i64,
+        breakdown: Some(crate::memory_probe::private_breakdown(probe.map(|p| p()))),
     }
 }
 
@@ -331,7 +347,7 @@ mod tests {
     fn a_complete_trace_is_written_once_in_the_schema_the_bench_tool_reads() {
         let path = scratch("write");
         let t = StartupTrace::new(Some(path.clone()), false);
-        t.set_allocator_reader(|collect| if collect { 2 } else { 1 });
+        t.set_allocator_reader(|collect| if collect { 2 } else { 1 }, || 0);
         t.set_instance(true);
         t.mark(StartupMarks::MAIN);
         assert!(!t.finish_if_complete(), "neither mark is in yet");
@@ -362,6 +378,20 @@ mod tests {
         assert!(memory[StartupMemoryPoints::FIRST_LISTING].working_set_bytes > 0);
         assert!(memory[StartupMemoryPoints::COLLECTED].private_bytes > 0);
         assert!(memory[StartupMemoryPoints::COLLECTED].process_heap_bytes > 0);
+        let breakdown = memory[StartupMemoryPoints::COLLECTED]
+            .breakdown
+            .clone()
+            .expect("a reading says where its private bytes are");
+        assert!(breakdown.committed_bytes > 0);
+        assert!(breakdown.heaps_committed_bytes >= breakdown.heaps_allocated_bytes);
+        assert!(
+            breakdown.stacks_committed_bytes > 0,
+            "this thread has a stack"
+        );
+        assert_eq!(
+            0, breakdown.mimalloc_committed_bytes,
+            "a probe of 0 names no arena"
+        );
         assert_eq!(
             1,
             memory[StartupMemoryPoints::FIRST_LISTING].allocator_bytes,

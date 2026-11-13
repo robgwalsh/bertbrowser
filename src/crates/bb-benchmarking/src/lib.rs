@@ -22,7 +22,7 @@ pub use markdown::BenchMarkdown;
 pub use performance_doc::PerformanceDoc;
 pub use results::{
     AllocStats, BenchEntry, BenchResultSet, CURRENT_SCHEMA_VERSION, GitInfo, MachineInfo,
-    ProcessStats, RunInfo, TimeStats,
+    PrivateBreakdown, ProcessStats, RunInfo, TimeStats,
 };
 pub use results_json::BenchResultsJson;
 pub use startup_trace::{

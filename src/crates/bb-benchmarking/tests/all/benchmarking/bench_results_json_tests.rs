@@ -34,6 +34,7 @@ fn round_trips() {
             items: 10_000,
             retained_thumbnails: 0,
             peak_working_set_bytes: None,
+            breakdown: None,
         }),
         error: None,
     };
@@ -82,6 +83,7 @@ fn process_stats_peak_is_optional_so_an_older_baseline_still_reads() {
             items: 2,
             retained_thumbnails: 0,
             peak_working_set_bytes: Some(175_000_000),
+            breakdown: None,
         }),
         error: None,
     };

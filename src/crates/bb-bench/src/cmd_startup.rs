@@ -19,8 +19,8 @@ use std::time::{Duration, Instant};
 
 use bb_benchmarking::{
     BenchEntry, BenchMarkdown, BenchResultSet, BenchResultsJson, CURRENT_SCHEMA_VERSION,
-    ProcessStats, RunInfo, StartupMarks, StartupMemory, StartupMemoryPoints, StartupTraceData,
-    StartupTraceJson, TimeStats,
+    PrivateBreakdown, ProcessStats, RunInfo, StartupMarks, StartupMemory, StartupMemoryPoints,
+    StartupTraceData, StartupTraceJson, TimeStats,
 };
 use bb_core::FileTime;
 use bb_core::layout::{SessionLayout, SessionTab, SplitOrientation};
@@ -519,6 +519,7 @@ pub fn entries_of(
                 peak_working_set_bytes: Some(median(
                     readings.iter().map(|m| m.peak_working_set_bytes),
                 )),
+                breakdown: PrivateBreakdown::median(readings.iter().map(|m| m.breakdown.as_ref())),
             }),
             error: None,
         });
@@ -598,6 +599,7 @@ mod tests {
                         allocator_bytes: 3,
                         process_heap_bytes: 5,
                         peak_working_set_bytes: 4,
+                        breakdown: None,
                     },
                 )]
                 .into_iter()

@@ -182,6 +182,9 @@ pub(crate) fn build_app(
     index_declined: bool,
     out_app: *mut *mut BbApp,
 ) -> Result<(), Fail> {
+    // A worker gone idle hands back what its heap holds free (`bb_app::pool`): rows it built and the UI
+    // thread later dropped would otherwise stay committed until it next ran a job.
+    bb_app::set_idle_hook(collect_this_thread);
     {
         let out_app = out(out_app, "out_app")?;
         let cfg = config_ref(cfg)?;

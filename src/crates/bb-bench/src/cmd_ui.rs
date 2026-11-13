@@ -13,7 +13,7 @@ use std::time::{Duration, Instant};
 
 use bb_benchmarking::{
     BenchEntry, BenchMarkdown, BenchResultSet, BenchResultsJson, CURRENT_SCHEMA_VERSION,
-    ProcessStats, RunInfo, TimeStats,
+    PrivateBreakdown, ProcessStats, RunInfo, TimeStats,
 };
 use bb_core::FileTime;
 
@@ -411,6 +411,9 @@ pub fn parse_sample(line: &str) -> Result<Sample, String> {
             items: need("items")? as u32,
             retained_thumbnails: need("retainedThumbnails")? as u32,
             peak_working_set_bytes: int("peakWorkingSetBytes"),
+            breakdown: v
+                .get("breakdown")
+                .and_then(|b| serde_json::from_value(b.clone()).ok()),
         },
     })
 }
@@ -499,6 +502,7 @@ pub fn aggregate(
                 } else {
                     None
                 },
+                breakdown: PrivateBreakdown::median(mems.iter().map(|m| m.breakdown.as_ref())),
             };
             entries.push(BenchEntry {
                 id,

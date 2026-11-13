@@ -41,12 +41,13 @@ fn args_of(argc: i32, argv: *const *const u16) -> Vec<String> {
 /// `argv` is the whole command line with the program name first, as `CommandLineToArgvW` gives it.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn bb_startup(argc: i32, argv: *const *const u16) -> BbStatus {
+    configure_allocator();
     guard(|| {
         let trace = startup_trace::global();
         trace.mark(StartupMarks::MAIN);
         if trace.enabled() {
             start_counting_allocations();
-            trace.set_allocator_reader(allocator_held);
+            trace.set_allocator_reader(allocator_held, arena_probe);
         }
         let args = args_of(argc, argv);
         // Uninstalling deletes the whole install directory, so a folder-handler registration left

@@ -60,18 +60,64 @@ unsafe impl GlobalAlloc for CountedMimalloc {
     }
 }
 
+/// `mi_option_arena_reserve` in mimalloc v3's `mi_option_t` (the sys crate names only v2's options).
+const MI_OPTION_ARENA_RESERVE: libmimalloc_sys::mi_option_t = 23;
+
+/// Sets mimalloc's options. Must run before Rust's first allocation, since the first arena is reserved by it:
+/// the first thing `bb_startup` (the app) and `bb_allocator_start_counting` (the harness) do.
+///
+/// Arenas of 64 MiB rather than the default 1 GiB: an arena's bookkeeping is committed in proportion to its
+/// size, and Rust here holds a few MB, so the default's ~2 MB of it was a fixed cost in every reading (Tier
+/// B: 33.3 -> 31.8 MB private at idle). A process that holds more reserves another arena.
+pub(crate) fn configure_allocator() {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| {
+        // SAFETY: sets a process-wide option; takes no pointers. Value in KiB.
+        unsafe { libmimalloc_sys::mi_option_set(MI_OPTION_ARENA_RESERVE, 64 * 1024) };
+    });
+}
+
 pub(crate) fn start_counting_allocations() {
+    configure_allocator();
     COUNTING.store(true, Ordering::Relaxed);
 }
 
-/// The bytes Rust holds, since counting started. `collect` has mimalloc hand back what this thread can first,
-/// which leaves this number alone and is for the process's private bytes read after it.
+/// The bytes Rust holds, since counting started. `collect` has mimalloc hand back what it can first, which
+/// leaves this number alone and is for the process's private bytes read after it. mimalloc collects one
+/// thread's heap at a time, so the workers are asked to collect their own before this thread does: blocks
+/// the UI thread freed from a listing a worker built go back only when that worker collects.
 pub(crate) fn allocator_held(collect: bool) -> i64 {
     if collect {
-        // SAFETY: takes nothing and may be called at any time.
-        unsafe { libmimalloc_sys::mi_collect(true) };
+        bb_app::tidy_all(std::time::Duration::from_secs(5));
+        collect_this_thread(true);
     }
     HELD.load(Ordering::Relaxed)
+}
+
+/// Has mimalloc hand back what this thread's heap holds free; `force` also purges what it would keep a while.
+pub(crate) fn collect_this_thread(force: bool) {
+    // SAFETY: takes nothing and may be called at any time.
+    unsafe { libmimalloc_sys::mi_collect(force) };
+}
+
+/// The address of a block of mimalloc's, to tell its arenas apart in a walk of the address space. The block
+/// is freed again; the arena it came from stays.
+pub(crate) fn arena_probe() -> usize {
+    let block = Box::new(0u64);
+    std::hint::black_box(&*block) as *const u64 as usize
+}
+
+/// Where the process's private bytes are, as JSON (`PrivateBreakdown`). For a measurement: it walks the
+/// whole address space. Call it after `bb_allocator_held(true)`.
+#[unsafe(no_mangle)]
+pub extern "C" fn bb_memory_breakdown_json(out_json: *mut BbOwnedStr) -> BbStatus {
+    guard(|| {
+        let breakdown = bb_shell::memory_probe::private_breakdown(Some(arena_probe()));
+        put(
+            out_json,
+            &serde_json::to_string(&breakdown).map_err(|e| e.to_string())?,
+        )
+    })
 }
 
 /// Starts counting the bytes Rust holds, for a measured run. First thing in `main`, since what was allocated

@@ -46,9 +46,14 @@ public:
     IDWriteFactory* dwrite() const { return dwrite_; }
 
 private:
+    // One ellipsis sign per format, shared by every layout trimmed in it. A sign is itself a small text layout:
+    // made per layout, it was most of what each cached cell held.
+    IDWriteInlineObject* ellipsis(IDWriteTextFormat* fmt);
+
     IDWriteFactory* dwrite_;
     size_t made_ = 0;
     std::map<std::tuple<int, int, int>, ComPtr<IDWriteTextFormat>> formats_;  // family, size*100, weight
+    std::unordered_map<IDWriteTextFormat*, ComPtr<IDWriteInlineObject>> ellipses_;
 };
 
 struct LayoutKey {
@@ -67,9 +72,21 @@ struct LayoutKeyHash {
     }
 };
 
+// A cached cell layout costs ~9 KB (measured: 1024 of them held 9.6 MB of process heap), so the cache keeps what
+// is being drawn and little else. `capacity` is soft: `end_paint` trims down to it but never below what that
+// paint drew, so a frame that needs more than it (two wide panes on a tall screen) is never left re-making its
+// own cells. Only an absurd paint meets the hard cap inside `get`.
 class LayoutLru {
 public:
     LayoutLru(TextCache& text, size_t capacity) : text_(text), capacity_(capacity) {}
+
+    // Brackets one paint of a widget tree. Paints of different windows sharing this cache do not overlap: all run
+    // on the UI thread.
+    void begin_paint() {
+        ++paint_;
+        drawn_ = 0;
+    }
+    void end_paint();
 
     // The layout for `key`; rebuilt if the text, font or options changed since it was cached.
     IDWriteTextLayout* get(const LayoutKey& key, std::wstring_view text, const FontSpec& font, const LayoutOptions& opt);
@@ -86,9 +103,15 @@ private:
         FontSpec font;
         TextAlign align;
         ComPtr<IDWriteTextLayout> layout;
+        uint64_t paint = 0;  // the last paint that drew it
     };
+    void touch(Entry& e);
+
+    static constexpr size_t kHardCap = 16384;
     TextCache& text_;
     size_t capacity_;
+    uint64_t paint_ = 0;
+    size_t drawn_ = 0;  // distinct layouts the current paint has drawn
     size_t hits_ = 0, misses_ = 0;
     std::list<Entry> lru_;  // front = most recent
     std::unordered_map<LayoutKey, std::list<Entry>::iterator, LayoutKeyHash> map_;

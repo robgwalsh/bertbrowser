@@ -141,6 +141,7 @@ pub fn snapshot_full(
             items: 10,
             retained_thumbnails: 0,
             peak_working_set_bytes: Some(((working_set + 10.0) * MB) as i64),
+            breakdown: None,
         }),
         error: None,
     }

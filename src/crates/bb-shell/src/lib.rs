@@ -13,6 +13,7 @@ pub mod folder_handler;
 pub mod foreground;
 pub mod indexing;
 pub mod launcher;
+pub mod memory_probe;
 pub mod picker_registration;
 pub mod pipe;
 pub mod registry;

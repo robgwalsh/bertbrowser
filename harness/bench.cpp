@@ -88,7 +88,7 @@ void Runner::time_verb(const std::wstring& rest) {
 Runner::MemorySample Runner::read_memory() {
     // What is held, not what is about to be: let the core's own queued events land first.
     s_.pump();
-    // Drop what is only cached. The layout LRU is bounded (4096 layouts, tens of MB of DirectWrite objects) and
+    // Drop what is only cached. The layout LRU is bounded (1536 layouts past what one paint draws, ~9 KB each) and
     // fills to its cap whatever the folder, so left in it would read as growth in a soak that is not one.
     s_.resources().layouts.clear();
     MemorySample m;
@@ -111,6 +111,9 @@ Runner::MemorySample Runner::read_memory() {
         m.realized = static_cast<int64_t>(last - first);
     }
     m.retained_thumbnails = 0;  // no thumbnails are built yet
+    // Last, after the collect above: where the private bytes are, by owner.
+    BbOwnedStr json{};
+    if (bb_memory_breakdown_json(&json) == BB_OK) m.breakdown_json = to_utf8(bb::core::take(json));
     return m;
 }
 
@@ -125,7 +128,8 @@ void Runner::mem_verb(const std::wstring& rest) {
                              ",\"privateBytes\":" + std::to_string(m.private_bytes) +
                              ",\"peakWorkingSetBytes\":" + std::to_string(m.peak_working_set) +
                              ",\"items\":" + std::to_string(m.items) + ",\"realized\":" + std::to_string(m.realized) +
-                             ",\"retainedThumbnails\":" + std::to_string(m.retained_thumbnails) + "}";
+                             ",\"retainedThumbnails\":" + std::to_string(m.retained_thumbnails) +
+                             (m.breakdown_json.empty() ? std::string() : ",\"breakdown\":" + m.breakdown_json) + "}";
     say("MEM " + body);
     append_line(body);
 }

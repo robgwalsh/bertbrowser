@@ -1,5 +1,6 @@
 #include "gfx/text_cache.h"
 
+#include <algorithm>
 #include <cmath>
 
 namespace bb::gfx {
@@ -23,6 +24,18 @@ IDWriteTextFormat* TextCache::format(const FontSpec& font) {
     return formats_.emplace(key, std::move(f)).first->second.Get();
 }
 
+IDWriteInlineObject* TextCache::ellipsis(IDWriteTextFormat* fmt) {
+    auto it = ellipses_.find(fmt);
+    if (it != ellipses_.end()) {
+        return it->second.Get();
+    }
+    ComPtr<IDWriteInlineObject> sign;
+    if (FAILED(dwrite_->CreateEllipsisTrimmingSign(fmt, &sign))) {
+        return nullptr;
+    }
+    return ellipses_.emplace(fmt, std::move(sign)).first->second.Get();
+}
+
 ComPtr<IDWriteTextLayout> TextCache::make_layout(std::wstring_view text, const FontSpec& font,
                                                  const LayoutOptions& opt) {
     ComPtr<IDWriteTextLayout> layout;
@@ -44,10 +57,9 @@ ComPtr<IDWriteTextLayout> TextCache::make_layout(std::wstring_view text, const F
     }
     // Wrapped text trims too: the last line that fits the height ends in the ellipsis (a two-line caption).
     if (opt.ellipsis) {
-        ComPtr<IDWriteInlineObject> sign;
-        if (SUCCEEDED(dwrite_->CreateEllipsisTrimmingSign(layout.Get(), &sign))) {
+        if (IDWriteInlineObject* sign = ellipsis(fmt)) {
             const DWRITE_TRIMMING trimming{DWRITE_TRIMMING_GRANULARITY_CHARACTER, 0, 0};
-            layout->SetTrimming(&trimming, sign.Get());
+            layout->SetTrimming(&trimming, sign);
         }
     }
     return layout;
@@ -63,6 +75,22 @@ D2D1_SIZE_F TextCache::measure(std::wstring_view text, const FontSpec& font) {
     return D2D1::SizeF(m.widthIncludingTrailingWhitespace, m.height);
 }
 
+void LayoutLru::touch(Entry& e) {
+    if (e.paint != paint_) {
+        e.paint = paint_;
+        ++drawn_;
+    }
+}
+
+void LayoutLru::end_paint() {
+    // Everything this paint drew is at the front, so trimming from the back stops before reaching any of it.
+    const size_t keep = std::max(capacity_, drawn_);
+    while (map_.size() > keep) {
+        map_.erase(lru_.back().key);
+        lru_.pop_back();
+    }
+}
+
 IDWriteTextLayout* LayoutLru::get(const LayoutKey& key, std::wstring_view text, const FontSpec& font,
                                   const LayoutOptions& opt) {
     auto it = map_.find(key);
@@ -70,6 +98,7 @@ IDWriteTextLayout* LayoutLru::get(const LayoutKey& key, std::wstring_view text, 
         Entry& e = *it->second;
         if (e.font == font && e.align == opt.align && e.text == text) {
             ++hits_;
+            touch(e);
             lru_.splice(lru_.begin(), lru_, it->second);
             return e.layout.Get();
         }
@@ -83,9 +112,10 @@ IDWriteTextLayout* LayoutLru::get(const LayoutKey& key, std::wstring_view text, 
     e.font = font;
     e.align = opt.align;
     e.layout = text_.make_layout(text, font, opt);
+    touch(e);
     lru_.push_front(std::move(e));
     map_[key] = lru_.begin();
-    while (map_.size() > capacity_) {
+    while (map_.size() > kHardCap) {
         map_.erase(lru_.back().key);
         lru_.pop_back();
     }

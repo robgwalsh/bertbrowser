@@ -58,6 +58,7 @@ fn memory_round_trips_and_is_absent_from_an_older_trace() {
         allocator_bytes: 9_500_000,
         process_heap_bytes: 2_500_000,
         peak_working_set_bytes: 104_000_000,
+        breakdown: None,
     };
     let mut trace = trace("first", None);
     trace.memory = Some(BTreeMap::from([(
