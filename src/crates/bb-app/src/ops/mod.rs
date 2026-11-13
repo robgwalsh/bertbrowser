@@ -17,7 +17,7 @@ pub(crate) mod ui;
 pub(crate) mod undo_host;
 
 use std::sync::atomic::Ordering;
-use std::sync::{Arc, LazyLock, Weak};
+use std::sync::{Arc, LazyLock, Mutex, Weak};
 
 use bb_core::FileTime;
 use bb_core::cancel::CancelToken;
@@ -41,6 +41,26 @@ use crate::events::AppEvent;
 use crate::ids::{AppError, AppResult, OpId};
 use crate::ops::ui::{JobMeta, TransferTracker};
 
+/// Lets a long operation's status line change at most every 50 ms. Set per item it was one event, and one
+/// whole pass of the window, per file: most of what deleting two thousand small files cost. A line a person can
+/// read moves no faster than this; the transfer window's own figures are not throttled.
+#[derive(Default)]
+struct StatusThrottle(Mutex<Option<std::time::Instant>>);
+
+impl StatusThrottle {
+    const INTERVAL: std::time::Duration = std::time::Duration::from_millis(50);
+
+    fn due(&self) -> bool {
+        let mut last = lock(&self.0);
+        let now = std::time::Instant::now();
+        if last.is_some_and(|at| now.duration_since(at) < Self::INTERVAL) {
+            return false;
+        }
+        *last = Some(now);
+        true
+    }
+}
+
 pub(crate) static RECYCLE_BIN: LazyLock<ShellRecycleBin> = LazyLock::new(ShellRecycleBin::new);
 pub(crate) static DELETE_PROBE: FileSystemDeleteProbe = FileSystemDeleteProbe;
 
@@ -58,8 +78,12 @@ impl TransferSizeSource for CachedSource<'_> {
         }
     }
 
+    /// From the directory record, opening nothing: this is asked of every file a paste is about to write,
+    /// before the first is written.
     fn file(&self, path: &str) -> Option<i64> {
-        std::fs::metadata(path).ok().map(|m| m.len() as i64)
+        bb_core::fs::EntryStamp::of(path)
+            .map(|s| s.length)
+            .filter(|&n| n >= 0)
     }
 }
 
@@ -440,9 +464,10 @@ impl Inner {
         let estimate = TransferEstimator::estimate(&plan, &CachedSource(&self.dir_sizes));
         self.tracker_begin(TransferTracker::for_plan(&plan, estimate));
         let me = self.clone();
+        let throttle = StatusThrottle::default();
         let mut on_progress = move |p: TransferProgress| {
             me.tracker_apply(&p);
-            if !p.current_name.is_empty() {
+            if !p.current_name.is_empty() && throttle.due() {
                 me.set_active_status(format!(
                     "{} {} of {} \u{2014} {}",
                     if verb == TransferVerb::Move {
@@ -641,8 +666,9 @@ impl Inner {
             count_text(plan.deletions.len())
         ));
         let me = self.clone();
+        let throttle = StatusThrottle::default();
         let on_progress = move |p: bb_core::delete::DeleteProgress| {
-            if !p.current_name.is_empty() {
+            if !p.current_name.is_empty() && throttle.due() {
                 me.set_active_status(format!(
                     "Deleting {} of {} \u{2014} {}",
                     p.done + 1,

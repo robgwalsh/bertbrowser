@@ -9,7 +9,9 @@
 //! seconds, which is exactly what an Overwrite does), so the stamp is a second guard, not the only
 //! one.
 
-use std::os::windows::fs::MetadataExt;
+use windows_sys::Win32::Storage::FileSystem::{
+    GetFileAttributesExW, GetFileExInfoStandard, WIN32_FILE_ATTRIBUTE_DATA,
+};
 
 use crate::FileTime;
 use crate::attributes::DIRECTORY;
@@ -24,16 +26,36 @@ pub struct EntryStamp {
 
 impl EntryStamp {
     /// The stamp of whatever is at `path`, or None when nothing is.
+    ///
+    /// Read from the entry's directory record (`GetFileAttributesExW`), which opens nothing: a stamp is taken
+    /// of every file a paste writes, and opening each one was a handle, and a scan by any filter driver, per
+    /// file. Like `symlink_metadata`, a link is stamped as itself, never its target.
     pub fn of(path: &str) -> Option<EntryStamp> {
-        let meta = std::fs::symlink_metadata(path).ok()?;
+        let wide: Vec<u16> = path.encode_utf16().chain(std::iter::once(0)).collect();
+        // SAFETY: a zeroed out-struct of the type the info level names, and a NUL-terminated path.
+        let data = unsafe {
+            let mut data: WIN32_FILE_ATTRIBUTE_DATA = std::mem::zeroed();
+            if GetFileAttributesExW(
+                wide.as_ptr(),
+                GetFileExInfoStandard,
+                (&mut data as *mut WIN32_FILE_ATTRIBUTE_DATA).cast(),
+            ) == 0
+            {
+                return None;
+            }
+            data
+        };
+        let time = |t: windows_sys::Win32::Foundation::FILETIME| {
+            FileTime((u64::from(t.dwHighDateTime) << 32 | u64::from(t.dwLowDateTime)) as i64)
+        };
         Some(EntryStamp {
-            length: if meta.file_attributes() & DIRECTORY != 0 {
+            length: if data.dwFileAttributes & DIRECTORY != 0 {
                 -1
             } else {
-                meta.file_size() as i64
+                (u64::from(data.nFileSizeHigh) << 32 | u64::from(data.nFileSizeLow)) as i64
             },
-            write_utc: FileTime(meta.last_write_time() as i64),
-            created_utc: FileTime(meta.creation_time() as i64),
+            write_utc: time(data.ftLastWriteTime),
+            created_utc: time(data.ftCreationTime),
         })
     }
 

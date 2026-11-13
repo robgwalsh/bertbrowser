@@ -238,8 +238,17 @@ ui::ThumbPtr ShellIcons::image(Slot s, uint32_t px) {
     const uint64_t key = image_key(s.index, s.overlay, px);
     if (const auto it = images_.find(key); it != images_.end()) return it->second;
     ui::ThumbPtr img = render_for(s.index, s.overlay, px);
-    images_[key] = img;
+    keep_image(key, img);
     return img;
+}
+
+void ShellIcons::keep_image(uint64_t key, ui::ThumbPtr img) {
+    const size_t size = img ? img->bgra.size() : 0;
+    if (image_bytes_ + size > kImageBytes) {
+        images_.clear();
+        image_bytes_ = 0;
+    }
+    if (images_.emplace(key, std::move(img)).second) image_bytes_ += size;
 }
 
 ui::ThumbPtr ShellIcons::file(const std::wstring& path, bool directory, uint32_t attributes, uint32_t px, bool real) {
@@ -439,7 +448,7 @@ void ShellIcons::drain() {
                 types_asked_.erase(L"s:" + t.key);
                 break;
         }
-        if (t.slot.index >= 0 && t.px) images_.emplace(image_key(t.slot.index, t.slot.overlay, t.px), std::move(t.image));
+        if (t.slot.index >= 0 && t.px) keep_image(image_key(t.slot.index, t.slot.overlay, t.px), std::move(t.image));
     }
     for (auto& [path, slot] : done) {
         asked_.erase(path);

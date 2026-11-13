@@ -83,6 +83,7 @@ private:
     // The file's own slot when known; otherwise asks a worker and answers `fallback` meanwhile.
     Slot own_slot(const std::wstring& path, Slot fallback);
     ui::ThumbPtr image(Slot s, uint32_t px);
+    void keep_image(uint64_t key, ui::ThumbPtr img);
     void work();
 
     HWND window_;
@@ -93,7 +94,11 @@ private:
     };
     std::unordered_map<int, Slot> stock_;
     std::unordered_map<std::wstring, Drive> drives_;  // by root, asked of Windows once
-    std::unordered_map<uint64_t, ui::ThumbPtr> images_;  // (slot, px)
+    // (slot, px). Emptied when it passes kImageBytes: a 256 px picture is 256 KB, and a tile view of a folder of
+    // programs (each its own icon) would otherwise keep every one it ever drew. What is on screen is drawn again.
+    static constexpr size_t kImageBytes = 16u << 20;
+    std::unordered_map<uint64_t, ui::ThumbPtr> images_;
+    size_t image_bytes_ = 0;
     // Per-file answers, least recently used last, capped: every program ever browsed must not stay pinned.
     static constexpr size_t kPerFileCap = 512;
     std::list<std::pair<std::wstring, Slot>> lru_;

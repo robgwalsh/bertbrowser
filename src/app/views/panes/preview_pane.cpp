@@ -59,8 +59,12 @@ std::wstring join(std::initializer_list<std::wstring> parts) {
 
 // The shell's answers for the last 50 files (path, size and modified time), so arrowing back over documents is
 // instant. A refusal is remembered too: it stays one until the file changes. Spec: Interop/PreviewImageCache.
+// Also held under 32 MB of pixels: a preview is up to 1024 px square, 4 MB, so 50 of them could be 200 MB of a
+// process that otherwise holds a few tens.
 ui::ThumbPtr cached_shell_preview(const std::wstring& path, uint32_t px) {
     constexpr size_t kCapacity = 50;
+    constexpr size_t kMaxBytes = 32u << 20;
+    static size_t bytes = 0;
     static std::mutex gate;
     static std::list<std::pair<std::wstring, ui::ThumbPtr>> order;  // most recent first
     static std::unordered_map<std::wstring, std::list<std::pair<std::wstring, ui::ThumbPtr>>::iterator> map;
@@ -84,9 +88,13 @@ ui::ThumbPtr cached_shell_preview(const std::wstring& path, uint32_t px) {
         order.splice(order.begin(), order, hit->second);
         return hit->second->second;
     }
+    const auto size_of = [](const ui::ThumbPtr& t) { return t ? t->bgra.size() : size_t{0}; };
     order.emplace_front(key, image);
     map[key] = order.begin();
-    if (map.size() > kCapacity) {
+    bytes += size_of(image);
+    // The newest always stays, however large: it is the one on screen.
+    while (map.size() > 1 && (map.size() > kCapacity || bytes > kMaxBytes)) {
+        bytes -= size_of(order.back().second);
         map.erase(order.back().first);
         order.pop_back();
     }

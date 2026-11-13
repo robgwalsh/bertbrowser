@@ -61,15 +61,20 @@ impl<'a> DeletePlanner<'a> {
         let mut deletions = Vec::new();
         let mut rejected = Vec::new();
 
+        // Each asked once: a probe is a trip to the disk, per selected item.
+        let is_dir: Vec<bool> = distinct
+            .iter()
+            .map(|(path, _)| self.probe.directory_exists(path))
+            .collect();
         // Selected folders, so an item that is already going with its ancestor can be recognized.
         let directory_keys: HashSet<String> = distinct
             .iter()
-            .filter(|(path, _)| self.probe.directory_exists(path))
-            .map(|(_, key)| key.clone())
+            .zip(&is_dir)
+            .filter(|(_, dir)| **dir)
+            .map(|((_, key), _)| key.clone())
             .collect();
 
-        for (path, key) in &distinct {
-            let is_directory = self.probe.directory_exists(path);
+        for ((path, key), &is_directory) in distinct.iter().zip(&is_dir) {
             if !is_directory && !self.probe.file_exists(path) {
                 // Something inside an archive is refused by the same test — it has no path on
                 // disk — but "no longer exists" would be a lie about a file the user can see. The
