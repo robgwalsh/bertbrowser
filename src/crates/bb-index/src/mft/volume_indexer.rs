@@ -12,6 +12,7 @@
 //! The volume is a `VolumeHandle`: the elevated FSCTLs sit behind it (`RawVolume`), and the fake in
 //! `fixtures` drives this whole type without a token.
 
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
@@ -268,12 +269,12 @@ impl MftVolumeIndexer {
         for (index, raw) in records.iter().enumerate() {
             cancel.check()?;
             let rec = if raw.size >= 0 {
-                raw.clone()
+                Cow::Borrowed(raw)
             } else {
-                MftFileRecord {
+                Cow::Owned(MftFileRecord {
                     size: self.stat_file_size(raw),
                     ..raw.clone()
-                }
+                })
             };
             sizes.add(&rec);
             if let Some((key, hidden)) = self.try_resolve_record(&rec) {
@@ -288,13 +289,12 @@ impl MftVolumeIndexer {
                     created_utc: rec.created_utc,
                 });
                 if rows.len() >= Self::UPSERT_CHUNK {
-                    self.repository.upsert_entries(&rows, crawl_gen)?;
-                    rows.clear();
+                    self.write_chunk(&mut rows, crawl_gen)?;
                     progress.at(BuildPhase::Writing, index as u64 + 1, records.len() as u64);
                 }
             }
         }
-        self.repository.upsert_entries(&rows, crawl_gen)?;
+        self.write_chunk(&mut rows, crawl_gen)?;
         progress.at(BuildPhase::Writing, 1, 1);
 
         let results = sizes.build(&self.drive_root, computed_utc, &mut self.dirs);
@@ -383,11 +383,20 @@ impl MftVolumeIndexer {
                 created_utc: FileTime::UNKNOWN,
             });
             if rows.len() >= Self::UPSERT_CHUNK {
-                self.repository.upsert_entries(&rows, crawl_gen)?;
-                rows.clear();
+                self.write_chunk(&mut rows, crawl_gen)?;
             }
         }
-        self.repository.upsert_entries(&rows, crawl_gen)?;
+        self.write_chunk(&mut rows, crawl_gen)?;
+        Ok(())
+    }
+
+    /// Writes one chunk of a build, in key order, and empties it. Records come in record-number order, which
+    /// is scattered across the key index; in order, 20k rows rewritten over a 200k-row table took 178 ms
+    /// rather than 279. Stable, so should one key come twice the later row still lands last.
+    fn write_chunk(&self, rows: &mut Vec<FsEntryRow>, crawl_gen: i64) -> Result<(), BuildError> {
+        rows.sort_by(|a, b| a.path_key.cmp(&b.path_key));
+        self.repository.upsert_entries(rows, crawl_gen)?;
+        rows.clear();
         Ok(())
     }
 
