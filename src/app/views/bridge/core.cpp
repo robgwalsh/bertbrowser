@@ -152,13 +152,17 @@ std::vector<Crumb> Core::breadcrumb(uint64_t tab) {
     return out;
 }
 
-std::vector<uint32_t> Core::selection(uint64_t tab) {
+std::vector<uint32_t> Core::selection(uint64_t tab, size_t rows) {
+    std::vector<uint32_t> idx(rows);
     uint32_t total = 0;
-    if (bb_tab_selection(app_, tab, nullptr, 0, &total) != BB_OK || total == 0) return {};
-    std::vector<uint32_t> idx(total);
-    uint32_t got = 0;
-    if (bb_tab_selection(app_, tab, idx.data(), total, &got) != BB_OK) return {};
-    idx.resize(std::min(got, total));
+    if (bb_tab_selection(app_, tab, idx.data(), static_cast<uint32_t>(idx.size()), &total) != BB_OK) return {};
+    if (total > idx.size()) {  // the listing grew since `rows` was read
+        idx.assign(total, 0);
+        uint32_t got = 0;
+        if (bb_tab_selection(app_, tab, idx.data(), total, &got) != BB_OK) return {};
+        total = std::min(got, total);
+    }
+    idx.resize(total);
     return idx;
 }
 

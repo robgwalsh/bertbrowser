@@ -86,7 +86,9 @@ public:
     std::shared_ptr<Listing> listing(uint64_t tab);
     std::vector<ColumnInfo> columns(uint64_t tab);
     std::vector<Crumb> breadcrumb(uint64_t tab);
-    std::vector<uint32_t> selection(uint64_t tab);
+    // `rows`, the listing's length, sizes the buffer so one call is enough; asking the count first scans every
+    // row once more.
+    std::vector<uint32_t> selection(uint64_t tab, size_t rows = 0);
     std::vector<std::wstring> selection_paths(uint64_t tab);
     std::string state_json();
     std::vector<uint32_t> palette();

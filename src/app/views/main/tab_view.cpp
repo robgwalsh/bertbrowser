@@ -85,7 +85,7 @@ void ListAdapter::reset(std::shared_ptr<core::Listing> l) {
 
 void ListAdapter::reload_selection() {
     sel_.assign(row_count(), 0);
-    for (const uint32_t i : core_.selection(tab_)) {
+    for (const uint32_t i : core_.selection(tab_, sel_.size())) {
         if (i < sel_.size()) sel_[i] = 1;
     }
 }

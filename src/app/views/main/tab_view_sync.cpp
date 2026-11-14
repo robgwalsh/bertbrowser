@@ -241,8 +241,9 @@ MenuItems TabView::build_column_menu() {
 void TabView::reload_listing() {
     adapter_.reset(core_.listing(tab_));
     sync_columns();
-    list_->refresh();
-    tiles_->refresh();
+    // Only the view on show: the other is refreshed when the view mode switches to it (sync_view_mode).
+    if (tiles_on_) tiles_->refresh();
+    else list_->refresh();
     const bool none = adapter_.row_count() == 0;
     std::wstring message = none ? core_.tab_text(tab_, BB_TEXT_EMPTY) : std::wstring();
     empty_->set_message(std::move(message));
