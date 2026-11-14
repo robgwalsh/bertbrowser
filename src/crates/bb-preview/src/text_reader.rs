@@ -13,6 +13,7 @@
 //! implementation would be two answers to one question.
 //! Spec: Core/Services/Preview/TextPreviewReader.cs.
 
+use std::borrow::Cow;
 use std::io::Read;
 
 /// What a text preview turned out to be. Everything the pane's footer says comes from here, so
@@ -135,7 +136,7 @@ impl TextPreviewReader {
     ) -> TextPreview {
         let budget = byte_budget.clamp(0, i64::from(i32::MAX) - 1) as usize;
         let (bytes, more_remains) = read_at_most(stream, budget);
-        Self::decode(&bytes, more_remains, options)
+        decode(Cow::Owned(bytes), more_remains, options)
     }
 
     /// The decoding half of `read`, over bytes somebody else has already read.
@@ -146,63 +147,80 @@ impl TextPreviewReader {
     /// UTF-8 validation, where a sequence running off the end is evidence of the cut when there
     /// was one and evidence against UTF-8 when there was not.
     pub fn decode(bytes: &[u8], more_remains: bool, options: &TextReadOptions) -> TextPreview {
-        if bytes.is_empty() {
-            return TextPreview {
-                text: String::new(),
-                encoding_name: "UTF-8",
-                line_ending: "",
-                line_count: 0,
-                truncated: more_remains,
-                looks_binary: false,
-            };
-        }
+        decode(Cow::Borrowed(bytes), more_remains, options)
+    }
+}
 
-        let Some((encoding, name, bom_length)) =
-            detect_encoding(bytes, more_remains, options.force_text)
-        else {
-            return TextPreview {
-                text: String::new(),
-                encoding_name: "Binary",
-                line_ending: "",
-                line_count: 0,
-                truncated: more_remains,
-                looks_binary: true,
-            };
-        };
-
-        let mut body = &bytes[bom_length..];
-
-        // A budget cut lands wherever it lands, which for a multi-byte encoding is often mid
-        // character. Trimming the partial tail is cheaper than explaining the replacement glyph
-        // that would otherwise appear at the end of every truncated preview.
-        if more_remains {
-            body = trim_partial_tail(body, encoding);
-        }
-
-        let text = decode_bytes(body, encoding);
-        let line_ending = detect_line_ending(&text);
-        let mut text = normalise(text);
-        if options.force_text {
-            text = dot(text);
-        }
-        text = fold_long_lines(text, options.max_line_length);
-
-        let mut truncated = more_remains;
-        let mut line_count = count_lines(&text);
-        if line_count > options.max_lines {
-            text = take_lines(text, options.max_lines);
-            line_count = options.max_lines;
-            truncated = true;
-        }
-
-        TextPreview {
-            text,
-            encoding_name: name,
-            line_ending,
-            line_count,
-            truncated,
+/// `TextPreviewReader::decode`, taking ownership when it can: UTF-8 bytes it owns become the text
+/// without a copy.
+fn decode(bytes: Cow<'_, [u8]>, more_remains: bool, options: &TextReadOptions) -> TextPreview {
+    if bytes.is_empty() {
+        return TextPreview {
+            text: String::new(),
+            encoding_name: "UTF-8",
+            line_ending: "",
+            line_count: 0,
+            truncated: more_remains,
             looks_binary: false,
+        };
+    }
+
+    let Some((encoding, name, bom_length)) =
+        detect_encoding(&bytes, more_remains, options.force_text)
+    else {
+        return TextPreview {
+            text: String::new(),
+            encoding_name: "Binary",
+            line_ending: "",
+            line_count: 0,
+            truncated: more_remains,
+            looks_binary: true,
+        };
+    };
+
+    // A budget cut lands wherever it lands, which for a multi-byte encoding is often mid
+    // character. Trimming the partial tail is cheaper than explaining the replacement glyph
+    // that would otherwise appear at the end of every truncated preview.
+    let body = bom_length..bom_length + {
+        let body = &bytes[bom_length..];
+        if more_remains {
+            trim_partial_tail(body, encoding).len()
+        } else {
+            body.len()
         }
+    };
+
+    let text = match (bytes, encoding) {
+        (Cow::Owned(mut owned), Encoding::Utf8) => {
+            owned.truncate(body.end);
+            owned.drain(..body.start);
+            String::from_utf8(owned)
+                .unwrap_or_else(|e| String::from_utf8_lossy(e.as_bytes()).into_owned())
+        }
+        (bytes, encoding) => decode_bytes(&bytes[body], encoding),
+    };
+    let line_ending = detect_line_ending(&text);
+    let mut text = normalise(text);
+    if options.force_text {
+        text = dot(text);
+    }
+    text = fold_long_lines(text, options.max_line_length);
+
+    let mut truncated = more_remains;
+    let mut line_count = count_lines(&text);
+    if line_count > options.max_lines {
+        text = take_lines(text, options.max_lines);
+        line_count = options.max_lines;
+        truncated = true;
+    }
+
+    TextPreview {
+        text,
+        encoding_name: name,
+        line_ending,
+        line_count,
+        truncated,
+        looks_binary: false,
     }
 }
 
@@ -212,17 +230,9 @@ pub(crate) fn read_at_most(stream: &mut impl Read, budget: usize) -> (Vec<u8>, b
     // Grown as bytes arrive, never sized to the budget up front: a small file must not cost the
     // whole budget, and the length of a file that is being written to cannot be trusted.
     let limit = budget as u64 + 1;
-    let mut buffer = Vec::new();
-    let mut taken = stream.take(limit);
-    let mut chunk = [0u8; 64 * 1024];
-    loop {
-        match taken.read(&mut chunk) {
-            Ok(0) => break,
-            Ok(read) => buffer.extend_from_slice(&chunk[..read]),
-            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
-            Err(_) => break,
-        }
-    }
+    // Straight into the buffer. A read that fails keeps what came before it, as a short read would.
+    let mut buffer = Vec::with_capacity(limit.min(64 * 1024) as usize);
+    let _ = stream.take(limit).read_to_end(&mut buffer);
 
     let more_remains = buffer.len() > budget;
     buffer.truncate(buffer.len().min(budget));
@@ -279,17 +289,12 @@ fn detect_bomless_utf16(bytes: &[u8]) -> Option<(Encoding, &'static str, usize)>
         return None;
     }
 
-    let (mut even_nuls, mut odd_nuls) = (0usize, 0usize);
-    for (i, &b) in bytes[..sample].iter().enumerate() {
-        if b != 0 {
-            continue;
-        }
-        if i % 2 == 0 {
-            even_nuls += 1;
-        } else {
-            odd_nuls += 1;
-        }
-    }
+    // By pairs, which the compiler vectorises; an odd last byte is at an even index.
+    let (pairs_of, tail) = bytes[..sample].as_chunks::<2>();
+    let (mut even_nuls, odd_nuls) = pairs_of.iter().fold((0usize, 0usize), |(e, o), p| {
+        (e + usize::from(p[0] == 0), o + usize::from(p[1] == 0))
+    });
+    even_nuls += tail.iter().filter(|&&b| b == 0).count();
 
     let pairs = sample / 2;
     if pairs == 0 {
@@ -313,7 +318,12 @@ fn has_nul(bytes: &[u8]) -> bool {
 /// evidence against UTF-8 when there was not, which is the difference between reading a Latin-1
 /// file correctly and mangling it.
 fn is_valid_utf8(bytes: &[u8], truncated: bool) -> bool {
-    let mut i = 0;
+    // The standard library's check is far faster and accepts a subset of what the walk below does, so
+    // the walk only looks at what follows the longest prefix it accepted (which ends on a character).
+    let mut i = match std::str::from_utf8(bytes) {
+        Ok(_) => return true,
+        Err(e) => e.valid_up_to(),
+    };
     while i < bytes.len() {
         let continuations = match bytes[i] {
             0x00..=0x7F => {
@@ -408,6 +418,9 @@ fn decode_bytes(body: &[u8], encoding: Encoding) -> String {
 }
 
 fn detect_line_ending(text: &str) -> &'static str {
+    if !text.contains('\r') {
+        return if text.contains('\n') { "LF" } else { "" };
+    }
     let (mut crlf, mut lf, mut cr) = (false, false, false);
     let bytes = text.as_bytes();
     let mut i = 0;
@@ -480,12 +493,11 @@ fn fold_long_lines(text: String, max_length: usize) -> String {
 
     // Almost every file is under the cap on every line, and walking once to find that out costs
     // nothing next to building a second string that would be identical.
-    let longest = text
+    // A line no longer in bytes than the cap is within it in characters, so only longer ones are counted.
+    if text
         .split('\n')
-        .map(|line| line.chars().count())
-        .max()
-        .unwrap_or(0);
-    if longest <= max_length {
+        .all(|line| line.len() <= max_length || line.chars().count() <= max_length)
+    {
         return text;
     }
 
@@ -520,16 +532,17 @@ fn count_lines(text: &str) -> usize {
     }
 }
 
-fn take_lines(text: String, max_lines: usize) -> String {
-    let mut seen = 0;
-    for (i, b) in text.bytes().enumerate() {
-        if b != b'\n' {
-            continue;
-        }
-        seen += 1;
-        if seen == max_lines {
-            return text[..i].to_string();
-        }
+fn take_lines(mut text: String, max_lines: usize) -> String {
+    if max_lines == 0 {
+        return text;
+    }
+    if let Some((i, _)) = text
+        .bytes()
+        .enumerate()
+        .filter(|&(_, b)| b == b'\n')
+        .nth(max_lines - 1)
+    {
+        text.truncate(i);
     }
     text
 }

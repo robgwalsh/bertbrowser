@@ -5,9 +5,28 @@ use std::io;
 use std::os::windows::fs::MetadataExt;
 
 use bb_paths::PathKey;
-use windows_sys::Win32::Storage::FileSystem::{
-    GetDiskFreeSpaceExW, GetDriveTypeW, GetLogicalDrives, GetVolumeInformationW,
+use windows_sys::Win32::Foundation::{
+    ERROR_FILE_NOT_FOUND, ERROR_NO_MORE_FILES, FILETIME, HANDLE, INVALID_HANDLE_VALUE,
 };
+use windows_sys::Win32::Storage::FileSystem::{
+    FIND_FIRST_EX_LARGE_FETCH, FindClose, FindExInfoBasic, FindExSearchNameMatch, FindFirstFileExW,
+    FindNextFileW, GetDiskFreeSpaceExW, GetDriveTypeW, GetLogicalDrives, GetVolumeInformationW,
+    WIN32_FIND_DATAW,
+};
+
+/// A find handle, closed when dropped.
+struct FindHandle(HANDLE);
+
+impl Drop for FindHandle {
+    fn drop(&mut self) {
+        // SAFETY: opened by FindFirstFileExW and closed only here.
+        unsafe { FindClose(self.0) };
+    }
+}
+
+fn file_time(t: FILETIME) -> FileTime {
+    FileTime(((u64::from(t.dwHighDateTime) << 32) | u64::from(t.dwLowDateTime)) as i64)
+}
 
 use crate::models::FileEntry;
 use bb_base::FileTime;
@@ -75,25 +94,73 @@ impl FileSystemService for LocalFileSystem {
             format!("{dir}\\")
         };
         let mut entries = Vec::new();
-        for entry in std::fs::read_dir(path)? {
-            let entry = entry?;
-            // Creation and access times come out of the same find data as everything else here,
-            // so the columns that show them cost nothing over a listing that does not. Hidden and
-            // system entries are shown, like a power tool should.
-            let meta = entry.metadata()?;
-            let name = entry.file_name().to_string_lossy().into_owned();
-            // The attribute bit: a junction is a directory, as the enumerator's `IsDirectory` said.
-            let is_dir = meta.file_attributes() & DIRECTORY != 0;
-            entries.push(FileEntry {
-                full_path: format!("{prefix}{name}"),
-                name,
-                is_directory: is_dir,
-                size_bytes: if is_dir { -1 } else { meta.file_size() as i64 },
-                modified_utc: FileTime(meta.last_write_time() as i64),
-                attributes: meta.file_attributes(),
-                created_utc: FileTime(meta.creation_time() as i64),
-                accessed_utc: FileTime(meta.last_access_time() as i64),
-            });
+        // Straight from FindFirstFileExW, not `read_dir`: the large fetch asks the file system for more
+        // entries per call, and each name is decoded once rather than into an OsString and then a String.
+        let pattern: Vec<u16> = crate::transfer::copier::extended(&format!("{prefix}*"))
+            .encode_utf16()
+            .chain(std::iter::once(0))
+            .collect();
+        // SAFETY: a zeroed out-struct; the call only writes it.
+        let mut data: WIN32_FIND_DATAW = unsafe { std::mem::zeroed() };
+        // SAFETY: `pattern` is NUL-terminated and `data` is the struct FindExInfoBasic fills.
+        let find = unsafe {
+            FindFirstFileExW(
+                pattern.as_ptr(),
+                FindExInfoBasic,
+                (&mut data as *mut WIN32_FIND_DATAW).cast(),
+                FindExSearchNameMatch,
+                std::ptr::null(),
+                FIND_FIRST_EX_LARGE_FETCH,
+            )
+        };
+        if find == INVALID_HANDLE_VALUE {
+            let error = io::Error::last_os_error();
+            // A drive root has no `.` or `..`, so an empty one has nothing at all to find.
+            return if error.raw_os_error() == Some(ERROR_FILE_NOT_FOUND as i32) {
+                Ok(entries)
+            } else {
+                Err(error)
+            };
+        }
+        let find = FindHandle(find);
+        loop {
+            let len = data
+                .cFileName
+                .iter()
+                .position(|&c| c == 0)
+                .unwrap_or(data.cFileName.len());
+            let wide = &data.cFileName[..len];
+            if wide != [b'.' as u16] && wide != [b'.' as u16, b'.' as u16] {
+                let name = String::from_utf16_lossy(wide);
+                // Creation and access times come out of the same find data as everything else here,
+                // so the columns that show them cost nothing over a listing that does not. Hidden and
+                // system entries are shown, like a power tool should.
+                let attributes = data.dwFileAttributes;
+                // The attribute bit: a junction is a directory, as the enumerator's `IsDirectory` said.
+                let is_dir = attributes & DIRECTORY != 0;
+                let size = (u64::from(data.nFileSizeHigh) << 32) | u64::from(data.nFileSizeLow);
+                let mut full_path = String::with_capacity(prefix.len() + name.len());
+                full_path.push_str(&prefix);
+                full_path.push_str(&name);
+                entries.push(FileEntry {
+                    full_path,
+                    name,
+                    is_directory: is_dir,
+                    size_bytes: if is_dir { -1 } else { size as i64 },
+                    modified_utc: file_time(data.ftLastWriteTime),
+                    attributes,
+                    created_utc: file_time(data.ftCreationTime),
+                    accessed_utc: file_time(data.ftLastAccessTime),
+                });
+            }
+            // SAFETY: `find` is open and `data` is the struct it fills.
+            if unsafe { FindNextFileW(find.0, &mut data) } == 0 {
+                let error = io::Error::last_os_error();
+                if error.raw_os_error() == Some(ERROR_NO_MORE_FILES as i32) {
+                    break;
+                }
+                return Err(error);
+            }
         }
         Ok(entries)
     }

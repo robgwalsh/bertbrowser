@@ -6,7 +6,7 @@
 //! Spec: Core/Services/Transfer/*.cs, Core/Interop/CopyNative.cs.
 
 mod conflict_prompt;
-mod copier;
+pub(crate) mod copier;
 mod drag_out;
 mod drop_in;
 mod estimator;
