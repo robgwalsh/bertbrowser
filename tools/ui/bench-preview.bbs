@@ -20,8 +20,12 @@ assert-preview text
 settle 200
 time preview.text2mb select Big.txt; settle-preview
 assert-preview text
+# Hex chosen first, so the sample is one hex load. Chosen after the selection it was a shell thumbnail
+# attempt, a guessed text load and then the hex load.
+preview-mode hex
+settle-preview
 settle 200
-time preview.hex2mb select Big.bin; preview-mode hex; settle-preview
+time preview.hex2mb select Big.bin; settle-preview
 assert-preview hex
 preview-mode auto
 mem preview

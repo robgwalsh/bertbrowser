@@ -48,211 +48,237 @@ How to read the native numbers next to the .NET ones in `docs/performance.md` of
 | Power plan | High performance |
 | Corpus | synthetic, scale 1 (100,000 rows) |
 | Job | default, counting-allocator toolchain |
-| Recorded | 2026-10-31 at `c616bc784` (uncommitted changes) |
+| Recorded | 2026-11-14 at `c9909723b` (uncommitted changes) |
 
 ### Tier A — Core micro-benchmarks
 
 | Benchmark | Median | p95 | Allocated/op | Allocs/kop | n |
 |---|---:|---:|---:|---:|---:|
-| `core.db.open` | 44.0 ns | 45.2 ns | 0 B | 0 | 15 |
-| `core.db.openwithoutpragmas` | 74.9 µs | 79.1 µs | 100 B | 2000 | 15 |
-| `core.delete.plan1000(mode=Permanent)` | 673 µs | 700 µs | 376 KB | 9089000 | 15 |
-| `core.delete.plan1000(mode=Recycle)` | 681 µs | 769 µs | 376 KB | 9089000 | 15 |
-| `core.digest.append64mb(algorithm=Crc32)` | 16.4 ms | 18.8 ms | 1.00 MB | 8000 | 15 |
-| `core.digest.append64mb(algorithm=Md5)` | 115 ms | 118 ms | 1.00 MB | 8000 | 15 |
-| `core.digest.append64mb(algorithm=Sha1)` | 42.1 ms | 45.7 ms | 1.00 MB | 8000 | 15 |
-| `core.digest.append64mb(algorithm=Sha256)` | 44.4 ms | 45.3 ms | 1.00 MB | 8000 | 15 |
-| `core.digest.append64mb(algorithm=Sha512)` | 131 ms | 136 ms | 1.00 MB | 8000 | 15 |
-| `core.dirsize.getmany(n=2000)` | 4.42 ms | 4.75 ms | 1.16 MB | 10006000 | 15 |
-| `core.dirsize.getmany(n=50)` | 78.7 µs | 80.4 µs | 22.0 KB | 256000 | 15 |
-| `core.dirsizewrite.upsertmany10k` | 20.5 ms | 28.7 ms | 0 B | 0 | 15 |
-| `core.filelistdiff.compute10k` | 2.71 ms | 3.13 ms | 1.62 MB | 30420000 | 15 |
-| `core.filesystem.listdirectory` | 6.36 ms | 6.68 ms | 2.90 MB | 40021000 | 15 |
-| `core.fsindex.search(query=dm:2026-09-15)` | 7.91 ms | 8.42 ms | 215 KB | 4220000 | 15 |
-| `core.fsindex.search(query=ext:txt)` | 4.86 ms | 5.04 ms | 877 KB | 18448000 | 15 |
-| `core.fsindex.search(query=re:^img_)` | 15.7 ms | 16.5 ms | 1.92 MB | 59473000 | 15 |
-| `core.fsindex.search(query=report ext:cs size:>1kb)` | 7.27 ms | 7.64 ms | 11.2 KB | 227000 | 15 |
-| `core.fsindex.search(query=report)` | 8.08 ms | 8.64 ms | 183 KB | 3376000 | 15 |
-| `core.fsindex.search(query=size:>100gb)` | 6.77 ms | 6.92 ms | 1.27 KB | 14000 | 15 |
-| `core.fsindex.search(query=size:>100mb)` | 7.32 ms | 7.61 ms | 138 KB | 2443000 | 15 |
-| `core.fsindex.searchglobal(query=dm:2026-09-15)` | 47.7 ms | 49.6 ms | 945 KB | 17669000 | 15 |
-| `core.fsindex.searchglobal(query=ext:txt)` | 7.68 ms | 8.19 ms | 992 KB | 19132000 | 15 |
-| `core.fsindex.searchglobal(query=re:^img_)` | 63.8 ms | 67.0 ms | 6.25 MB | 182116000 | 15 |
-| `core.fsindex.searchglobal(query=report ext:cs size:>1kb)` | 35.6 ms | 37.3 ms | 59.4 KB | 1012000 | 15 |
-| `core.fsindex.searchglobal(query=report)` | 52.3 ms | 55.7 ms | 816 KB | 14511000 | 15 |
-| `core.fsindex.searchglobal(query=size:>100gb)` | 31.0 ms | 39.7 ms | 1.12 KB | 9000 | 15 |
-| `core.fsindex.searchglobal(query=size:>100mb)` | 44.4 ms | 45.8 ms | 660 KB | 11718000 | 15 |
-| `core.fsindexscan.duplicatecandidates` | 7.77 ms | 8.67 ms | 34.2 KB | 15000 | 15 |
-| `core.fsindexscan.findcoveringroot` | 14.1 µs | 14.8 µs | 688 B | 11000 | 15 |
-| `core.fsindexscan.hassizedata` | 9.60 µs | 10.1 µs | 38 B | 4000 | 15 |
-| `core.fsindexscan.subtree` | 13.3 ms | 14.4 ms | 4.59 MB | 53179000 | 15 |
-| `core.fsindexwrite.upsert20k` | 105 ms | 117 ms | 252 KB | 20000000 | 15 |
-| `core.gif.next60frames` | 636 µs | 648 µs | 17.9 MB | 64000 | 15 |
-| `core.gif.nextshared60frames` | 266 µs | 277 µs | 354 KB | 4000 | 15 |
-| `core.glob.wildcardmatch10k` | 289 µs | 297 µs | 0 B | 0 | 15 |
-| `core.hash.hashfile64mb` | 44.4 ms | 45.6 ms | 1.00 MB | 5000 | 15 |
-| `core.hash.hashprefix64k` | 11.1 ms | 11.3 ms | 100 MB | 500000 | 15 |
-| `core.pathkey.canonicalizedeep` | 124 ns | 133 ns | 85 B | 1000 | 15 |
-| `core.pathkey.canonicalizeshort` | 48.2 ns | 59.6 ns | 24 B | 1000 | 15 |
-| `core.pathkey.canonicalizetrailing` | 97.9 ns | 101 ns | 60 B | 1000 | 15 |
-| `core.pathkey.isunderkeyloop` | 107 µs | 110 µs | 0 B | 0 | 15 |
-| `core.pathkey.isunderloop` | 3.00 ms | 3.06 ms | 1.44 MB | 50000000 | 15 |
-| `core.pathkey.prefixbounds` | 105 ns | 115 ns | 155 B | 3000 | 15 |
-| `core.preview.readhex5000rows` | 2.15 ms | 2.39 ms | 1.07 MB | 10002000 | 15 |
-| `core.preview.readtext1mb` | 2.13 ms | 2.16 ms | 2.43 MB | 3000 | 15 |
-| `core.rename.planliteral1000` | 1.72 ms | 1.76 ms | 1.15 MB | 25063000 | 15 |
-| `core.rename.plannumbered1000` | 1.78 ms | 2.08 ms | 1.15 MB | 31089000 | 15 |
-| `core.searchgrammar.compile(query=content:todo OR ext:md)` | 195 ns | 232 ns | 286 B | 7000 | 15 |
-| `core.searchgrammar.compile(query=dm:2026-09-15)` | 203 ns | 228 ns | 296 B | 7000 | 15 |
-| `core.searchgrammar.compile(query=ext:txt)` | 188 ns | 239 ns | 277 B | 7000 | 15 |
-| `core.searchgrammar.compile(query=re:^img_)` | 25.1 ns | 29.1 ns | 8 B | 1000 | 15 |
-| `core.searchgrammar.compile(query=report OR draft OR final ext:docx;pdf;txt size:>1kb !archive dm:2024 path:source is:file)` | 1.12 µs | 1.14 µs | 1.52 KB | 34000 | 15 |
-| `core.searchgrammar.compile(query=report ext:cs size:>1kb)` | 353 ns | 530 ns | 388 B | 12000 | 15 |
-| `core.searchgrammar.compile(query=report)` | 119 ns | 134 ns | 264 B | 5000 | 15 |
-| `core.searchgrammar.compile(query=size:>100gb)` | 137 ns | 138 ns | 288 B | 5000 | 15 |
-| `core.searchgrammar.compile(query=size:>100mb)` | 135 ns | 153 ns | 288 B | 5000 | 15 |
-| `core.searchgrammar.matches10k(query=content:todo OR ext:md)` | 215 µs | 220 µs | 0 B | 0 | 15 |
-| `core.searchgrammar.matches10k(query=dm:2026-09-15)` | 69.7 µs | 70.4 µs | 0 B | 0 | 15 |
-| `core.searchgrammar.matches10k(query=ext:txt)` | 94.4 µs | 96.0 µs | 0 B | 0 | 15 |
-| `core.searchgrammar.matches10k(query=re:^img_)` | 252 µs | 269 µs | 0 B | 0 | 15 |
-| `core.searchgrammar.matches10k(query=report OR draft OR final ext:docx;pdf;txt size:>1kb !archive dm:2024 path:source is:file)` | 1.12 ms | 1.13 ms | 0 B | 0 | 15 |
-| `core.searchgrammar.matches10k(query=report ext:cs size:>1kb)` | 393 µs | 395 µs | 0 B | 0 | 15 |
-| `core.searchgrammar.matches10k(query=report)` | 341 µs | 347 µs | 0 B | 0 | 15 |
-| `core.searchgrammar.matches10k(query=size:>100gb)` | 67.7 µs | 68.0 µs | 0 B | 0 | 15 |
-| `core.searchgrammar.matches10k(query=size:>100mb)` | 66.8 µs | 68.7 µs | 0 B | 0 | 15 |
-| `core.searchgrammar.parse(query=content:todo OR ext:md)` | 432 ns | 705 ns | 664 B | 13000 | 15 |
-| `core.searchgrammar.parse(query=dm:2026-09-15)` | 1.55 µs | 1.61 µs | 153 B | 7000 | 15 |
-| `core.searchgrammar.parse(query=ext:txt)` | 212 ns | 248 ns | 165 B | 6000 | 15 |
-| `core.searchgrammar.parse(query=re:^img_)` | 9.97 µs | 10.1 µs | 20.8 KB | 175000 | 15 |
-| `core.searchgrammar.parse(query=report OR draft OR final ext:docx;pdf;txt size:>1kb !archive dm:2024 path:source is:file)` | 3.16 µs | 3.37 µs | 3.30 KB | 51000 | 15 |
-| `core.searchgrammar.parse(query=report ext:cs size:>1kb)` | 564 ns | 623 ns | 956 B | 16000 | 15 |
-| `core.searchgrammar.parse(query=report)` | 172 ns | 179 ns | 94 B | 5000 | 15 |
-| `core.searchgrammar.parse(query=size:>100gb)` | 313 ns | 318 ns | 87 B | 7000 | 15 |
-| `core.searchgrammar.parse(query=size:>100mb)` | 307 ns | 319 ns | 87 B | 7000 | 15 |
-| `core.textdecode.decode(kind=binary)` | 2.66 µs | 2.94 µs | 0 B | 0 | 15 |
-| `core.textdecode.decode(kind=latin1)` | 2.69 ms | 2.95 ms | 2.43 MB | 3000 | 15 |
-| `core.textdecode.decode(kind=utf16)` | 1.49 ms | 1.53 ms | 1.93 MB | 4000 | 15 |
-| `core.textdecode.decode(kind=utf8)` | 2.06 ms | 2.09 ms | 1.43 MB | 2000 | 15 |
-| `core.tokenize.tokenize1mb(language=CSharp)` | 8.96 ms | 9.47 ms | 10.0 MB | 20000 | 15 |
-| `core.tokenize.tokenize1mb(language=Json)` | 7.74 ms | 8.35 ms | 16.0 MB | 21000 | 15 |
-| `core.transfer.expandmerge4000` | 2.25 ms | 2.50 ms | 3.87 MB | 56798000 | 15 |
-| `core.transfer.plan1000` | 1.03 ms | 1.04 ms | 707 KB | 16037000 | 15 |
+| `core.db.open` | 42.9 ns | 43.7 ns | 0 B | 0 | 15 |
+| `core.db.openwithoutpragmas` | 88.4 µs | 94.8 µs | 100 B | 2000 | 15 |
+| `core.delete.plan1000(mode=Permanent)` | 539 µs | 543 µs | 356 KB | 8090000 | 15 |
+| `core.delete.plan1000(mode=Recycle)` | 545 µs | 557 µs | 356 KB | 8090000 | 15 |
+| `core.digest.append64mb(algorithm=Crc32)` | 28.2 ms | 59.3 ms | 1.00 MB | 8000 | 15 |
+| `core.digest.append64mb(algorithm=Md5)` | 108 ms | 132 ms | 1.00 MB | 8000 | 15 |
+| `core.digest.append64mb(algorithm=Sha1)` | 39.0 ms | 41.3 ms | 1.00 MB | 8000 | 15 |
+| `core.digest.append64mb(algorithm=Sha256)` | 50.0 ms | 50.6 ms | 1.00 MB | 8000 | 15 |
+| `core.digest.append64mb(algorithm=Sha512)` | 122 ms | 131 ms | 1.00 MB | 8000 | 15 |
+| `core.dirsize.getmany(n=2000)` | 3.67 ms | 3.80 ms | 1.16 MB | 10006000 | 15 |
+| `core.dirsize.getmany(n=50)` | 73.1 µs | 73.5 µs | 22.0 KB | 256000 | 15 |
+| `core.dirsizewrite.upsertmany10k` | 12.5 ms | 47.6 ms | 0 B | 0 | 15 |
+| `core.filelistdiff.compute10k` | 2.21 ms | 2.26 ms | 1.62 MB | 30420000 | 15 |
+| `core.filesystem.listdirectory` | 2.97 ms | 3.43 ms | 2.29 MB | 30022000 | 15 |
+| `core.fsindex.search(query=dm:2026-09-15)` | 2.56 ms | 2.61 ms | 212 KB | 4048000 | 15 |
+| `core.fsindex.search(query=ext:txt)` | 4.55 ms | 4.66 ms | 864 KB | 17447000 | 15 |
+| `core.fsindex.search(query=re:^img_)` | 3.54 ms | 3.63 ms | 388 KB | 6993000 | 15 |
+| `core.fsindex.search(query=report ext:cs size:>1kb)` | 2.58 ms | 2.74 ms | 11.0 KB | 221000 | 15 |
+| `core.fsindex.search(query=report)` | 3.36 ms | 3.39 ms | 181 KB | 3244000 | 15 |
+| `core.fsindex.search(query=size:>100gb)` | 1.74 ms | 1.78 ms | 1.09 KB | 14000 | 15 |
+| `core.fsindex.search(query=size:>100mb)` | 2.42 ms | 2.66 ms | 137 KB | 2351000 | 15 |
+| `core.fsindex.searchglobal(query=dm:2026-09-15)` | 13.8 ms | 14.5 ms | 937 KB | 16990000 | 15 |
+| `core.fsindex.searchglobal(query=ext:txt)` | 4.57 ms | 4.60 ms | 979 KB | 18131000 | 15 |
+| `core.fsindex.searchglobal(query=re:^img_)` | 11.2 ms | 14.2 ms | 1.17 MB | 22416000 | 15 |
+| `core.fsindex.searchglobal(query=report ext:cs size:>1kb)` | 13.9 ms | 15.5 ms | 58.8 KB | 986000 | 15 |
+| `core.fsindex.searchglobal(query=report)` | 18.3 ms | 19.5 ms | 807 KB | 13975000 | 15 |
+| `core.fsindex.searchglobal(query=size:>100gb)` | 8.41 ms | 9.29 ms | 906 B | 9000 | 15 |
+| `core.fsindex.searchglobal(query=size:>100mb)` | 13.9 ms | 18.1 ms | 655 KB | 11295000 | 15 |
+| `core.fsindexscan.duplicatecandidates` | 2.89 ms | 2.96 ms | 34.2 KB | 15000 | 15 |
+| `core.fsindexscan.findcoveringroot` | 14.3 µs | 14.7 µs | 688 B | 11000 | 15 |
+| `core.fsindexscan.hassizedata` | 9.55 µs | 9.83 µs | 38 B | 4000 | 15 |
+| `core.fsindexscan.subtree` | 7.34 ms | 8.95 ms | 4.59 MB | 53179000 | 15 |
+| `core.fsindexwrite.upsert20k` | 110 ms | 114 ms | 252 KB | 20000000 | 15 |
+| `core.gif.next60frames` | 637 µs | 677 µs | 17.9 MB | 64000 | 15 |
+| `core.gif.nextshared60frames` | 258 µs | 259 µs | 354 KB | 4000 | 15 |
+| `core.glob.wildcardmatch10k` | 350 µs | 370 µs | 0 B | 0 | 15 |
+| `core.hash.hashfile64mb` | 42.6 ms | 43.3 ms | 1.00 MB | 5000 | 15 |
+| `core.hash.hashprefix64k` | 11.5 ms | 12.0 ms | 6.31 MB | 500000 | 15 |
+| `core.pathkey.canonicalizedeep` | 101 ns | 103 ns | 85 B | 1000 | 15 |
+| `core.pathkey.canonicalizeshort` | 40.6 ns | 41.5 ns | 24 B | 1000 | 15 |
+| `core.pathkey.canonicalizetrailing` | 72.7 ns | 73.5 ns | 60 B | 1000 | 15 |
+| `core.pathkey.isunderkeyloop` | 107 µs | 216 µs | 0 B | 0 | 15 |
+| `core.pathkey.isunderloop` | 3.02 ms | 3.79 ms | 1.44 MB | 50000000 | 15 |
+| `core.pathkey.prefixbounds` | 93.8 ns | 96.3 ns | 155 B | 3000 | 15 |
+| `core.preview.readhex5000rows` | 1.95 ms | 1.97 ms | 1.12 MB | 10003000 | 15 |
+| `core.preview.readtext1mb` | 936 µs | 948 µs | 2.00 MB | 6000 | 15 |
+| `core.rename.planliteral1000` | 1.51 ms | 1.55 ms | 1.15 MB | 25063000 | 15 |
+| `core.rename.plannumbered1000` | 1.60 ms | 1.65 ms | 1.15 MB | 31089000 | 15 |
+| `core.searchgrammar.compile(query=content:todo OR ext:md)` | 188 ns | 194 ns | 286 B | 7000 | 15 |
+| `core.searchgrammar.compile(query=dm:2026-09-15)` | 201 ns | 206 ns | 296 B | 7000 | 15 |
+| `core.searchgrammar.compile(query=ext:txt)` | 182 ns | 186 ns | 277 B | 7000 | 15 |
+| `core.searchgrammar.compile(query=re:^img_)` | 170 ns | 222 ns | 292 B | 6000 | 15 |
+| `core.searchgrammar.compile(query=report OR draft OR final ext:docx;pdf;txt size:>1kb !archive dm:2024 path:source is:file)` | 1.10 µs | 1.34 µs | 1.52 KB | 34000 | 15 |
+| `core.searchgrammar.compile(query=report ext:cs size:>1kb)` | 344 ns | 349 ns | 388 B | 12000 | 15 |
+| `core.searchgrammar.compile(query=report)` | 127 ns | 128 ns | 264 B | 5000 | 15 |
+| `core.searchgrammar.compile(query=size:>100gb)` | 128 ns | 132 ns | 288 B | 5000 | 15 |
+| `core.searchgrammar.compile(query=size:>100mb)` | 130 ns | 137 ns | 288 B | 5000 | 15 |
+| `core.searchgrammar.matches10k(query=content:todo OR ext:md)` | 192 µs | 196 µs | 0 B | 0 | 15 |
+| `core.searchgrammar.matches10k(query=dm:2026-09-15)` | 63.8 µs | 67.1 µs | 0 B | 0 | 15 |
+| `core.searchgrammar.matches10k(query=ext:txt)` | 85.9 µs | 87.0 µs | 0 B | 0 | 15 |
+| `core.searchgrammar.matches10k(query=re:^img_)` | 289 µs | 367 µs | 0 B | 0 | 15 |
+| `core.searchgrammar.matches10k(query=report OR draft OR final ext:docx;pdf;txt size:>1kb !archive dm:2024 path:source is:file)` | 1.12 ms | 1.29 ms | 0 B | 0 | 15 |
+| `core.searchgrammar.matches10k(query=report ext:cs size:>1kb)` | 400 µs | 424 µs | 0 B | 0 | 15 |
+| `core.searchgrammar.matches10k(query=report)` | 356 µs | 391 µs | 0 B | 0 | 15 |
+| `core.searchgrammar.matches10k(query=size:>100gb)` | 63.6 µs | 64.2 µs | 0 B | 0 | 15 |
+| `core.searchgrammar.matches10k(query=size:>100mb)` | 63.0 µs | 63.8 µs | 0 B | 0 | 15 |
+| `core.searchgrammar.parse(query=content:todo OR ext:md)` | 401 ns | 405 ns | 664 B | 13000 | 15 |
+| `core.searchgrammar.parse(query=dm:2026-09-15)` | 1.43 µs | 1.64 µs | 153 B | 7000 | 15 |
+| `core.searchgrammar.parse(query=ext:txt)` | 201 ns | 205 ns | 165 B | 6000 | 15 |
+| `core.searchgrammar.parse(query=re:^img_)` | 9.43 µs | 9.59 µs | 20.8 KB | 175000 | 15 |
+| `core.searchgrammar.parse(query=report OR draft OR final ext:docx;pdf;txt size:>1kb !archive dm:2024 path:source is:file)` | 2.92 µs | 3.17 µs | 3.30 KB | 51000 | 15 |
+| `core.searchgrammar.parse(query=report ext:cs size:>1kb)` | 558 ns | 572 ns | 956 B | 16000 | 15 |
+| `core.searchgrammar.parse(query=report)` | 161 ns | 165 ns | 94 B | 5000 | 15 |
+| `core.searchgrammar.parse(query=size:>100gb)` | 283 ns | 287 ns | 87 B | 7000 | 15 |
+| `core.searchgrammar.parse(query=size:>100mb)` | 286 ns | 290 ns | 87 B | 7000 | 15 |
+| `core.textdecode.decode(kind=binary)` | 2.49 µs | 2.51 µs | 0 B | 0 | 15 |
+| `core.textdecode.decode(kind=latin1)` | 2.14 ms | 2.15 ms | 2.00 MB | 2000 | 15 |
+| `core.textdecode.decode(kind=utf16)` | 1.48 ms | 1.49 ms | 1.50 MB | 3000 | 15 |
+| `core.textdecode.decode(kind=utf8)` | 1.14 ms | 1.16 ms | 1.00 MB | 1000 | 15 |
+| `core.tokenize.tokenize1mb(language=CSharp)` | 8.54 ms | 9.40 ms | 10.0 MB | 20000 | 15 |
+| `core.tokenize.tokenize1mb(language=Json)` | 7.33 ms | 7.92 ms | 16.0 MB | 21000 | 15 |
+| `core.transfer.expandmerge4000` | 2.16 ms | 2.22 ms | 3.87 MB | 56798000 | 15 |
+| `core.transfer.plan1000` | 959 µs | 1.03 ms | 707 KB | 16037000 | 15 |
+| `core.zzexperiment.shuffled` | 261 ms | 268 ms | 116 KB | 9167000 | 15 |
+| `core.zzexperiment.sorted` | 173 ms | 217 ms | 116 KB | 9167000 | 15 |
 
 ### Tier B — UI scenarios (offscreen harness)
 
 | Scenario | Median | p95 | n |
 |---|---:|---:|---:|
-| `ui.flat-20k.flat.off` | 21.2 ms | 22.5 ms | 5 |
-| `ui.flat-20k.flat.on` | 281 ms | 284 ms | 5 |
-| `ui.flat-20k.flat.sort.name` | 17.4 ms | 17.4 ms | 5 |
-| `ui.flat-20k.flat.sort.size` | 17.6 ms | 17.8 ms | 5 |
-| `ui.listing-10k.back` | 33.8 ms | 33.9 ms | 5 |
-| `ui.listing-10k.list` | 39.4 ms | 41.8 ms | 5 |
-| `ui.listing-10k.refresh` | 32.7 ms | 33.8 ms | 5 |
-| `ui.listing-10k.up` | 16.3 ms | 16.3 ms | 5 |
-| `ui.preview.preview.code` | 175 ms | 175 ms | 5 |
-| `ui.preview.preview.hex2mb` | 242 ms | 288 ms | 5 |
-| `ui.preview.preview.png` | 177 ms | 178 ms | 5 |
-| `ui.preview.preview.text2mb` | 179 ms | 180 ms | 5 |
-| `ui.search-local.search.clear` | 18.8 ms | 19.3 ms | 5 |
-| `ui.search-local.search.ext` | 48.8 ms | 49.7 ms | 5 |
-| `ui.search-local.search.regex` | 50.5 ms | 77.7 ms | 5 |
-| `ui.search-local.search.word` | 58.5 ms | 60.8 ms | 5 |
-| `ui.sort-select-10k.select.all` | 15.3 ms | 16.5 ms | 5 |
-| `ui.sort-select-10k.select.files` | 22.6 ms | 23.2 ms | 5 |
-| `ui.sort-select-10k.select.invert` | 23.0 ms | 24.0 ms | 5 |
-| `ui.sort-select-10k.select.none` | 10.2 ms | 10.9 ms | 5 |
+| `ui.flat-20k.flat.off` | 18.5 ms | 19.9 ms | 5 |
+| `ui.flat-20k.flat.on` | 83.8 ms | 87.2 ms | 5 |
+| `ui.flat-20k.flat.sort.name` | 15.5 ms | 16.1 ms | 5 |
+| `ui.flat-20k.flat.sort.size` | 16.0 ms | 17.4 ms | 5 |
+| `ui.listing-10k.back` | 28.6 ms | 31.1 ms | 5 |
+| `ui.listing-10k.list` | 34.8 ms | 36.3 ms | 5 |
+| `ui.listing-10k.refresh` | 27.7 ms | 31.0 ms | 5 |
+| `ui.listing-10k.up` | 15.7 ms | 16.5 ms | 5 |
+| `ui.preview.preview.code` | 21.1 ms | 22.7 ms | 5 |
+| `ui.preview.preview.hex2mb` | 26.2 ms | 27.1 ms | 5 |
+| `ui.preview.preview.png` | 25.1 ms | 26.1 ms | 5 |
+| `ui.preview.preview.text2mb` | 24.1 ms | 25.6 ms | 5 |
+| `ui.search-local.search.clear` | 15.2 ms | 18.6 ms | 5 |
+| `ui.search-local.search.ext` | 43.9 ms | 46.1 ms | 5 |
+| `ui.search-local.search.regex` | 48.9 ms | 50.1 ms | 5 |
+| `ui.search-local.search.word` | 56.7 ms | 60.8 ms | 5 |
+| `ui.sort-select-10k.select.all` | 14.0 ms | 15.0 ms | 5 |
+| `ui.sort-select-10k.select.files` | 21.1 ms | 21.6 ms | 5 |
+| `ui.sort-select-10k.select.invert` | 21.2 ms | 22.5 ms | 5 |
+| `ui.sort-select-10k.select.none` | 11.1 ms | 11.7 ms | 5 |
 | `ui.sort-select-10k.sort.first` | 14.0 ms | 14.0 ms | 5 |
-| `ui.sort-select-10k.sort.modified` | 13.9 ms | 14.4 ms | 5 |
-| `ui.sort-select-10k.sort.name` | 13.7 ms | 13.9 ms | 5 |
-| `ui.sort-select-10k.sort.size` | 13.9 ms | 14.0 ms | 5 |
-| `ui.sort-select-10k.sort.type` | 53.5 ms | 55.3 ms | 5 |
-| `ui.startup.startup.hosted` | 78.9 ms | 81.6 ms | 5 |
-| `ui.tabs-panes.pane.close` | 36.0 ms | 40.5 ms | 5 |
-| `ui.tabs-panes.pane.split` | 25.3 ms | 27.5 ms | 5 |
-| `ui.tabs-panes.pane.switch` | 20.9 ms | 21.0 ms | 5 |
-| `ui.tabs-panes.tab.close` | 13.9 ms | 13.9 ms | 5 |
-| `ui.tabs-panes.tab.new` | 24.1 ms | 25.1 ms | 5 |
-| `ui.tabs-panes.tab.switch` | 13.5 ms | 13.8 ms | 5 |
-| `ui.tiles-5k.tiles.back` | 17.2 ms | 17.8 ms | 5 |
-| `ui.tiles-5k.tiles.large` | 139 ms | 140 ms | 5 |
-| `ui.tiles-5k.tiles.on` | 141 ms | 143 ms | 5 |
-| `ui.tiles-5k.tiles.scroll` | 33.4 ms | 37.4 ms | 5 |
-| `ui.transfer-2k.copy.2k` | 1.17 s | 1.19 s | 5 |
-| `ui.transfer-2k.delete.2k` | 952 ms | 962 ms | 5 |
+| `ui.sort-select-10k.sort.modified` | 13.6 ms | 14.0 ms | 5 |
+| `ui.sort-select-10k.sort.name` | 15.5 ms | 16.1 ms | 5 |
+| `ui.sort-select-10k.sort.size` | 12.1 ms | 12.6 ms | 5 |
+| `ui.sort-select-10k.sort.type` | 18.3 ms | 20.1 ms | 5 |
+| `ui.startup.startup.hosted` | 74.3 ms | 85.6 ms | 5 |
+| `ui.tabs-panes.pane.close` | 33.3 ms | 35.5 ms | 5 |
+| `ui.tabs-panes.pane.split` | 23.2 ms | 28.1 ms | 5 |
+| `ui.tabs-panes.pane.switch` | 19.9 ms | 24.9 ms | 5 |
+| `ui.tabs-panes.tab.close` | 14.4 ms | 17.1 ms | 5 |
+| `ui.tabs-panes.tab.new` | 23.1 ms | 25.1 ms | 5 |
+| `ui.tabs-panes.tab.switch` | 15.6 ms | 16.0 ms | 5 |
+| `ui.tiles-5k.tiles.back` | 17.1 ms | 18.7 ms | 5 |
+| `ui.tiles-5k.tiles.large` | 18.5 ms | 20.7 ms | 5 |
+| `ui.tiles-5k.tiles.on` | 27.3 ms | 32.5 ms | 5 |
+| `ui.tiles-5k.tiles.scroll` | 33.7 ms | 35.4 ms | 5 |
+| `ui.transfer-2k.copy.2k` | 1.21 s | 2.42 s | 5 |
+| `ui.transfer-2k.delete.2k` | 518 ms | 566 ms | 5 |
 
 | Memory snapshot | Rust allocator | Process heap | Private bytes | Working set | Peak working set | Items | Realized | n |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| `ui.flat-20k.flat` | 4.10 MB | 6.34 MB | 49.5 MB | 63.3 MB | 127 MB | 200 | 34 | 5 |
-| `ui.listing-10k.listing` | 10.8 MB | 6.39 MB | 52.3 MB | 62.8 MB | 84.3 MB | 10000 | 34 | 5 |
-| `ui.memory.flat-20k` | 20.1 MB | 6.49 MB | 68.7 MB | 79.3 MB | 128 MB | 20000 | 34 | 5 |
-| `ui.memory.idle` | 494 KB | 6.66 MB | 34.3 MB | 48.4 MB | 48.7 MB | 2 | 2 | 5 |
-| `ui.memory.listing-10k` | 10.7 MB | 6.43 MB | 49.6 MB | 59.3 MB | 63.1 MB | 10000 | 34 | 5 |
-| `ui.memory.released` | 1.26 MB | 6.51 MB | 52.3 MB | 61.6 MB | 128 MB | 2 | 2 | 5 |
-| `ui.memory.soak-navigate` | 1.27 MB | 6.58 MB | 48.6 MB | 65.0 MB | 128 MB | 2 | 2 | 5 |
-| `ui.memory.soak-tabs` | 1.27 MB | 6.60 MB | 60.4 MB | 63.0 MB | 128 MB | 2 | 2 | 5 |
-| `ui.preview.preview` | 538 KB | 8.65 MB | 40.5 MB | 57.0 MB | 63.7 MB | 10 | 10 | 5 |
-| `ui.search-local.search` | 4.33 MB | 8.38 MB | 68.4 MB | 64.5 MB | 69.4 MB | 200 | 34 | 5 |
-| `ui.sort-select-10k.sort` | 6.88 MB | 6.31 MB | 50.7 MB | 58.9 MB | 66.8 MB | 10000 | 34 | 5 |
-| `ui.tabs-panes.tabs` | 5.61 MB | 6.43 MB | 55.1 MB | 58.4 MB | 72.3 MB | 5000 | 34 | 5 |
-| `ui.tiles-5k.tiles` | 4.52 MB | 14.1 MB | 60.5 MB | 62.7 MB | 77.1 MB | 5000 | 34 | 5 |
-| `ui.transfer-2k.transfer` | 879 KB | 6.67 MB | 61.3 MB | 58.6 MB | 71.3 MB | 0 | 0 | 5 |
+| `ui.flat-20k.flat` | 3.99 MB | 6.32 MB | 37.5 MB | 56.3 MB | 74.0 MB | 200 | 34 | 5 |
+| `ui.listing-10k.listing` | 6.39 MB | 6.69 MB | 42.8 MB | 57.0 MB | 74.0 MB | 10000 | 34 | 5 |
+| `ui.memory.flat-20k` | 7.50 MB | 6.39 MB | 45.5 MB | 61.0 MB | 73.1 MB | 20000 | 34 | 5 |
+| `ui.memory.idle` | 495 KB | 6.42 MB | 31.5 MB | 49.3 MB | 49.7 MB | 2 | 2 | 5 |
+| `ui.memory.listing-10k` | 6.38 MB | 6.33 MB | 42.1 MB | 56.1 MB | 60.1 MB | 10000 | 34 | 5 |
+| `ui.memory.released` | 1.27 MB | 6.50 MB | 34.7 MB | 53.7 MB | 73.1 MB | 2 | 2 | 5 |
+| `ui.memory.soak-navigate` | 1.27 MB | 6.66 MB | 38.0 MB | 56.8 MB | 80.7 MB | 2 | 2 | 5 |
+| `ui.memory.soak-tabs` | 1.27 MB | 6.88 MB | 37.7 MB | 57.4 MB | 80.7 MB | 2 | 2 | 5 |
+| `ui.preview.preview` | 535 KB | 10.7 MB | 48.4 MB | 59.3 MB | 71.7 MB | 10 | 10 | 5 |
+| `ui.search-local.search` | 831 KB | 8.68 MB | 38.8 MB | 56.6 MB | 67.0 MB | 200 | 34 | 5 |
+| `ui.sort-select-10k.sort` | 4.21 MB | 6.23 MB | 45.4 MB | 57.3 MB | 64.5 MB | 10000 | 34 | 5 |
+| `ui.tabs-panes.tabs` | 3.44 MB | 6.54 MB | 40.3 MB | 55.8 MB | 66.8 MB | 5000 | 34 | 5 |
+| `ui.tiles-5k.tiles` | 2.32 MB | 14.0 MB | 52.0 MB | 59.2 MB | 68.0 MB | 5000 | 34 | 5 |
+| `ui.transfer-2k.transfer` | 881 KB | 6.80 MB | 47.7 MB | 58.0 MB | 70.5 MB | 0 | 0 | 5 |
+
+| Private bytes by owner | Committed | Heaps (in use) | mimalloc | Stacks | DLL data | Other |
+|---|---:|---:|---:|---:|---:|---:|
+| `ui.flat-20k.flat` | 35.3 MB | 14.3 MB (6.81 MB) | 9.13 MB | 828 KB | 1.77 MB | 9.31 MB |
+| `ui.listing-10k.listing` | 40.5 MB | 11.6 MB (7.17 MB) | 14.5 MB | 840 KB | 1.77 MB | 11.8 MB |
+| `ui.memory.flat-20k` | 43.2 MB | 13.4 MB (6.87 MB) | 16.7 MB | 820 KB | 1.77 MB | 11.0 MB |
+| `ui.memory.idle` | 29.3 MB | 9.21 MB (6.88 MB) | 4.56 MB | 776 KB | 1.75 MB | 13.1 MB |
+| `ui.memory.listing-10k` | 39.8 MB | 10.8 MB (6.81 MB) | 14.3 MB | 808 KB | 1.77 MB | 11.9 MB |
+| `ui.memory.released` | 32.5 MB | 13.4 MB (6.98 MB) | 5.69 MB | 820 KB | 1.77 MB | 11.0 MB |
+| `ui.memory.soak-navigate` | 35.7 MB | 23.6 MB (7.15 MB) | 5.75 MB | 852 KB | 1.77 MB | 3.57 MB |
+| `ui.memory.soak-tabs` | 35.4 MB | 21.1 MB (7.37 MB) | 5.81 MB | 852 KB | 1.77 MB | 6.38 MB |
+| `ui.preview.preview` | 46.1 MB | 17.3 MB (11.2 MB) | 14.0 MB | 1012 KB | 1.77 MB | 12.3 MB |
+| `ui.search-local.search` | 36.5 MB | 18.4 MB (9.18 MB) | 6.13 MB | 884 KB | 1.77 MB | 9.09 MB |
+| `ui.sort-select-10k.sort` | 43.1 MB | 13.5 MB (6.74 MB) | 16.6 MB | 828 KB | 1.77 MB | 9.27 MB |
+| `ui.tabs-panes.tabs` | 38.1 MB | 11.7 MB (7.02 MB) | 11.5 MB | 840 KB | 1.77 MB | 12.4 MB |
+| `ui.tiles-5k.tiles` | 49.7 MB | 26.1 MB (14.5 MB) | 11.4 MB | 916 KB | 1.77 MB | 9.87 MB |
+| `ui.transfer-2k.transfer` | 45.4 MB | 16.1 MB (7.31 MB) | 16.8 MB | 856 KB | 1.78 MB | 10.1 MB |
 
 ### Tier C — Startup of the real executable
 
 | Mark | Median | p95 | Min | n |
 |---|---:|---:|---:|---:|
-| `startup.main` | 10.3 ms | 10.7 ms | 9.68 ms | 20 |
-| `startup.session.main` | 10.4 ms | 10.7 ms | 9.60 ms | 20 |
-| `startup.velopackDone` | 10.5 ms | 10.9 ms | 9.86 ms | 20 |
-| `startup.instanceClaimed` | 10.6 ms | 11.0 ms | 9.94 ms | 20 |
-| `startup.session.velopackDone` | 10.6 ms | 10.9 ms | 9.78 ms | 20 |
-| `startup.session.instanceClaimed` | 10.7 ms | 10.9 ms | 9.86 ms | 20 |
-| `startup.comReady` | 12.2 ms | 12.6 ms | 11.3 ms | 20 |
-| `startup.session.comReady` | 12.3 ms | 12.6 ms | 11.3 ms | 20 |
-| `startup.settingsLoaded` | 13.1 ms | 13.6 ms | 12.2 ms | 20 |
-| `startup.session.settingsLoaded` | 13.3 ms | 13.7 ms | 12.2 ms | 20 |
-| `startup.migrated` | 14.6 ms | 15.2 ms | 13.7 ms | 20 |
-| `startup.session.migrated` | 14.7 ms | 15.4 ms | 13.6 ms | 20 |
-| `startup.servicesBuilt` | 15.5 ms | 16.1 ms | 14.6 ms | 20 |
-| `startup.session.servicesBuilt` | 15.6 ms | 16.4 ms | 14.4 ms | 20 |
-| `startup.themeReady` | 15.8 ms | 16.4 ms | 14.9 ms | 20 |
-| `startup.appCreated` | 15.8 ms | 16.4 ms | 14.9 ms | 20 |
-| `startup.session.themeReady` | 15.9 ms | 16.7 ms | 14.7 ms | 20 |
-| `startup.session.appCreated` | 15.9 ms | 16.8 ms | 14.8 ms | 20 |
-| `startup.deviceReady` | 23.9 ms | 27.5 ms | 22.5 ms | 20 |
-| `startup.session.deviceReady` | 23.9 ms | 28.4 ms | 22.1 ms | 20 |
-| `startup.session.windowCreated` | 28.8 ms | 33.3 ms | 27.0 ms | 20 |
-| `startup.windowCreated` | 28.9 ms | 32.6 ms | 27.4 ms | 20 |
-| `startup.session.mainViewBuilt` | 32.8 ms | 37.3 ms | 31.0 ms | 20 |
-| `startup.mainViewBuilt` | 32.9 ms | 36.6 ms | 31.4 ms | 20 |
-| `startup.session.listingLanded` | 34.0 ms | 38.4 ms | 32.1 ms | 20 |
-| `startup.listingLanded` | 34.9 ms | 38.8 ms | 33.5 ms | 20 |
-| `startup.sessionStarted` | 39.7 ms | 43.4 ms | 38.6 ms | 20 |
-| `startup.windowBuilt` | 39.7 ms | 43.4 ms | 38.6 ms | 20 |
-| `startup.session.sessionStarted` | 40.8 ms | 45.7 ms | 38.7 ms | 20 |
-| `startup.session.windowBuilt` | 40.8 ms | 45.7 ms | 38.7 ms | 20 |
-| `startup.listingPainted` | 68.9 ms | 72.6 ms | 66.9 ms | 20 |
-| `startup.contentRendered` | 68.9 ms | 72.6 ms | 66.9 ms | 20 |
-| `startup.windowShown` | 70.8 ms | 74.5 ms | 68.9 ms | 20 |
-| `startup.session.listingPainted` | 71.6 ms | 77.2 ms | 69.4 ms | 20 |
-| `startup.session.contentRendered` | 71.6 ms | 77.2 ms | 69.4 ms | 20 |
-| `startup.session.windowShown` | 74.3 ms | 79.8 ms | 72.0 ms | 20 |
-| `startup.firstListing` | 78.2 ms | 82.9 ms | 76.1 ms | 20 |
-| `startup.session.firstListing` | 81.6 ms | 88.0 ms | 79.2 ms | 20 |
-| `startup.gfxHardware` | 269 ms | 275 ms | 266 ms | 20 |
-| `startup.gfxSettled` | 269 ms | 275 ms | 266 ms | 20 |
-| `startup.session.gfxHardware` | 274 ms | 280 ms | 270 ms | 20 |
-| `startup.session.gfxSettled` | 274 ms | 280 ms | 270 ms | 20 |
-| `startup.processLifetime` | 515 ms | 529 ms | 500 ms | 20 |
-| `startup.session.processLifetime` | 520 ms | 540 ms | 509 ms | 20 |
+| `startup.main` | 11.5 ms | 12.1 ms | 11.1 ms | 9 |
+| `startup.session.main` | 11.7 ms | 14.0 ms | 11.1 ms | 9 |
+| `startup.velopackDone` | 11.7 ms | 12.4 ms | 11.3 ms | 9 |
+| `startup.instanceClaimed` | 11.8 ms | 12.5 ms | 11.4 ms | 9 |
+| `startup.session.velopackDone` | 11.9 ms | 14.2 ms | 11.3 ms | 9 |
+| `startup.session.instanceClaimed` | 12.0 ms | 14.3 ms | 11.4 ms | 9 |
+| `startup.comReady` | 13.7 ms | 14.4 ms | 13.1 ms | 9 |
+| `startup.session.comReady` | 14.4 ms | 16.1 ms | 13.1 ms | 9 |
+| `startup.settingsLoaded` | 14.7 ms | 15.7 ms | 14.1 ms | 9 |
+| `startup.session.settingsLoaded` | 15.6 ms | 17.3 ms | 14.3 ms | 9 |
+| `startup.migrated` | 16.5 ms | 17.6 ms | 15.9 ms | 9 |
+| `startup.servicesBuilt` | 17.5 ms | 18.6 ms | 16.8 ms | 9 |
+| `startup.session.migrated` | 17.5 ms | 21.2 ms | 16.0 ms | 9 |
+| `startup.themeReady` | 17.8 ms | 18.9 ms | 17.1 ms | 9 |
+| `startup.appCreated` | 17.8 ms | 19.0 ms | 17.1 ms | 9 |
+| `startup.session.servicesBuilt` | 18.5 ms | 22.0 ms | 17.0 ms | 9 |
+| `startup.session.themeReady` | 18.8 ms | 22.3 ms | 17.3 ms | 9 |
+| `startup.session.appCreated` | 18.9 ms | 22.3 ms | 17.4 ms | 9 |
+| `startup.deviceReady` | 26.7 ms | 29.5 ms | 25.2 ms | 9 |
+| `startup.session.deviceReady` | 27.8 ms | 29.7 ms | 24.8 ms | 9 |
+| `startup.windowCreated` | 33.1 ms | 38.2 ms | 31.1 ms | 9 |
+| `startup.session.windowCreated` | 33.8 ms | 38.8 ms | 31.2 ms | 9 |
+| `startup.mainViewBuilt` | 37.6 ms | 43.7 ms | 35.7 ms | 9 |
+| `startup.session.mainViewBuilt` | 38.7 ms | 44.2 ms | 35.6 ms | 9 |
+| `startup.listingLanded` | 39.6 ms | 45.8 ms | 37.2 ms | 9 |
+| `startup.session.listingLanded` | 40.2 ms | 46.5 ms | 37.1 ms | 9 |
+| `startup.sessionStarted` | 44.8 ms | 51.4 ms | 42.3 ms | 9 |
+| `startup.windowBuilt` | 44.8 ms | 51.4 ms | 42.3 ms | 9 |
+| `startup.session.sessionStarted` | 47.4 ms | 56.4 ms | 43.4 ms | 9 |
+| `startup.session.windowBuilt` | 47.4 ms | 56.4 ms | 43.4 ms | 9 |
+| `startup.listingPainted` | 77.7 ms | 83.7 ms | 71.9 ms | 9 |
+| `startup.contentRendered` | 77.7 ms | 83.7 ms | 71.9 ms | 9 |
+| `startup.windowShown` | 80.3 ms | 87.1 ms | 74.5 ms | 9 |
+| `startup.session.listingPainted` | 81.3 ms | 89.9 ms | 75.5 ms | 9 |
+| `startup.session.contentRendered` | 81.3 ms | 89.9 ms | 75.5 ms | 9 |
+| `startup.session.windowShown` | 85.1 ms | 99.1 ms | 78.8 ms | 9 |
+| `startup.firstListing` | 88.4 ms | 96.0 ms | 82.8 ms | 9 |
+| `startup.session.firstListing` | 93.8 ms | 108 ms | 87.4 ms | 9 |
+| `startup.gfxHardware` | 293 ms | 327 ms | 286 ms | 9 |
+| `startup.gfxSettled` | 293 ms | 327 ms | 286 ms | 9 |
+| `startup.session.gfxHardware` | 302 ms | 328 ms | 290 ms | 9 |
+| `startup.session.gfxSettled` | 302 ms | 328 ms | 290 ms | 9 |
+| `startup.processLifetime` | 524 ms | 539 ms | 513 ms | 9 |
+| `startup.session.processLifetime` | 528 ms | 540 ms | 522 ms | 9 |
 
 | Memory snapshot | Rust allocator | Process heap | Private bytes | Working set | Peak working set | n |
 |---|---:|---:|---:|---:|---:|---:|
-| `startup.memory.collected` | 926 KB | 8.40 MB | 90.3 MB | 79.0 MB | 102 MB | 20 |
-| `startup.memory.firstListing` | 925 KB | 8.40 MB | 90.7 MB | 79.2 MB | 102 MB | 20 |
-| `startup.session.memory.collected` | 10.6 MB | 8.23 MB | 108 MB | 89.3 MB | 116 MB | 20 |
-| `startup.session.memory.firstListing` | 10.6 MB | 8.23 MB | 118 MB | 91.6 MB | 116 MB | 20 |
+| `startup.memory.collected` | 758 KB | 8.43 MB | 82.8 MB | 78.4 MB | 104 MB | 9 |
+| `startup.memory.firstListing` | 756 KB | 8.43 MB | 85.0 MB | 78.8 MB | 104 MB | 9 |
+| `startup.session.memory.collected` | 768 KB | 8.24 MB | 84.6 MB | 78.9 MB | 104 MB | 9 |
+| `startup.session.memory.firstListing` | 766 KB | 8.24 MB | 87.5 MB | 79.4 MB | 104 MB | 9 |
+
+| Private bytes by owner | Committed | Heaps (in use) | mimalloc | Stacks | DLL data | Other |
+|---|---:|---:|---:|---:|---:|---:|
+| `startup.memory.collected` | 80.4 MB | 39.3 MB (9.06 MB) | 7.63 MB | 2.55 MB | 32.4 MB | 0 B |
+| `startup.memory.firstListing` | 82.3 MB | 39.3 MB (9.06 MB) | 9.56 MB | 2.55 MB | 32.4 MB | 0 B |
+| `startup.session.memory.collected` | 81.9 MB | 39.9 MB (8.88 MB) | 8.00 MB | 2.59 MB | 32.4 MB | 0 B |
+| `startup.session.memory.firstListing` | 84.3 MB | 39.9 MB (8.88 MB) | 10.6 MB | 2.59 MB | 32.4 MB | 0 B |
 
 ## What the numbers do and do not mean
 

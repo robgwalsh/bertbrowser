@@ -312,7 +312,7 @@ fn append_memory_table(sb: &mut String, tier: &[&BenchEntry], rows: bool) {
         if rows { "---:|---:|---:|" } else { "---:|" }
     );
 
-    for e in snapshots {
+    for e in &snapshots {
         let p = e.process.as_ref().expect("filtered on process");
         let _ = write!(
             sb,
@@ -328,6 +328,39 @@ fn append_memory_table(sb: &mut String, tier: &[&BenchEntry], rows: bool) {
             let _ = write!(sb, "{} | {} | ", p.items, p.realized_rows);
         }
         let _ = writeln!(sb, "{} |", e.n);
+    }
+    append_breakdown_table(sb, &snapshots);
+}
+
+/// Where each snapshot's private bytes are, for the snapshots that walked the address space: what
+/// the allocators' own counters cannot say, since each counts only what is in use on its own side.
+fn append_breakdown_table(sb: &mut String, snapshots: &[&BenchEntry]) {
+    let rows: Vec<(&BenchEntry, &crate::PrivateBreakdown)> = snapshots
+        .iter()
+        .filter_map(|e| Some((*e, e.process.as_ref()?.breakdown.as_ref()?)))
+        .collect();
+    if rows.is_empty() {
+        return;
+    }
+    sb.push('\n');
+    let _ = writeln!(
+        sb,
+        "| Private bytes by owner | Committed | Heaps (in use) | mimalloc | Stacks | DLL data | Other |"
+    );
+    let _ = writeln!(sb, "|---|---:|---:|---:|---:|---:|---:|");
+    for (e, b) in rows {
+        let _ = writeln!(
+            sb,
+            "| `{}` | {} | {} ({}) | {} | {} | {} | {} |",
+            e.id,
+            BenchMarkdown::bytes(Some(b.committed_bytes)),
+            BenchMarkdown::bytes(Some(b.heaps_committed_bytes)),
+            BenchMarkdown::bytes(Some(b.heaps_allocated_bytes)),
+            BenchMarkdown::bytes(Some(b.mimalloc_committed_bytes)),
+            BenchMarkdown::bytes(Some(b.stacks_committed_bytes)),
+            BenchMarkdown::bytes(Some(b.image_writable_bytes)),
+            BenchMarkdown::bytes(Some(b.other_bytes)),
+        );
     }
 }
 

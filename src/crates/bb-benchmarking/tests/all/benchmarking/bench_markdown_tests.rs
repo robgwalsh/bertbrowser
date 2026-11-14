@@ -157,6 +157,36 @@ fn render_results_snapshots_get_their_own_table_under_the_tiers_timings() {
 }
 
 #[test]
+fn render_results_breaks_private_bytes_down_where_a_snapshot_walked_them() {
+    const MB: i64 = 1024 * 1024;
+    let mut walked = snapshot_in("startup.memory.collected", 80.0, 1.0, "C");
+    walked.process.as_mut().unwrap().breakdown = Some(bb_benchmarking::PrivateBreakdown {
+        committed_bytes: 80 * MB,
+        heaps_committed_bytes: 40 * MB,
+        heaps_allocated_bytes: 9 * MB,
+        mimalloc_committed_bytes: 8 * MB,
+        stacks_committed_bytes: 3 * MB,
+        image_writable_bytes: 29 * MB,
+        other_bytes: 0,
+        other_regions: 4,
+        other_largest_bytes: vec![MB],
+    });
+    let md = BenchMarkdown::render_results(&set(
+        vec![walked, snapshot_in("ui.memory.idle", 70.0, 9.0, "B")],
+        false,
+    ));
+
+    assert!(
+        md.contains(
+            "| `startup.memory.collected` | 80.0 MB | 40.0 MB (9.00 MB) | 8.00 MB | 3.00 MB | 29.0 MB | 0 B |"
+        ),
+        "{md}"
+    );
+    // A tier whose snapshots did not walk has no table for it.
+    assert_eq!(md.matches("| Private bytes by owner |").count(), 1, "{md}");
+}
+
+#[test]
 fn render_compare_snapshots_are_judged_in_their_own_table() {
     let baseline = set(
         vec![
