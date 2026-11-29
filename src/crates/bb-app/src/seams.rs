@@ -304,31 +304,35 @@ impl ShellNewCatalog for SystemShellNew {
     }
 }
 
-/// A phone, camera or media player under "This PC". Its contents are a shell namespace, not a path,
-/// so it is opened in Explorer. Spec: Interop/PortableDevice.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct PortableDevice {
-    pub name: String,
-    /// The shell's parsing name ("::{20D04FE0-...}\\?\usb#..."), what Explorer is handed.
-    pub shell_path: String,
-}
+/// The pnp id of the harness's one phone.
+pub const CANNED_PHONE_PNP_ID: &str =
+    "\\\\?\\usb#vid_18d1&pid_4ee1#canned#{6ac27878-a6fa-4155-ba85-f98f491d4f33}";
 
-/// Spec: Interop/PortableDevices.Enumerate.
-pub trait PortableDeviceSource: Send + Sync {
-    /// Blocks: a waking device can take seconds (the real one gives up after five).
-    fn list(&self) -> Vec<PortableDevice>;
-}
-
-/// One phone, so a scripted run shows the row without looking at whatever is plugged in.
-struct CannedDevices;
-
-impl PortableDeviceSource for CannedDevices {
-    fn list(&self) -> Vec<PortableDevice> {
-        vec![PortableDevice {
-            name: "Pixel 8".into(),
-            shell_path: "::{20D04FE0-3AEA-1069-A2D8-08002B30309D}\\\\?\\usb#vid_18d1&pid_4ee1#canned#{6ac27878-a6fa-4155-ba85-f98f491d4f33}".into(),
-        }]
+/// One phone held in memory, so a scripted run browses a device without looking at whatever is
+/// plugged in: a camera roll of small generated JPEGs with thumbnails, and a Download folder.
+pub fn canned_devices() -> Arc<bb_devices::fake::FakeDevices> {
+    let devices = Arc::new(bb_devices::fake::FakeDevices::new());
+    let phone = devices.add("Pixel 8", CANNED_PHONE_PNP_ID);
+    let taken = bb_core::FileTime::from_ymd_hms(2026, 11, 14, 18, 30, 12);
+    for (i, colour) in [[0xd0, 0x60, 0x40], [0x40, 0x90, 0xd0], [0x50, 0xb0, 0x60]]
+        .iter()
+        .enumerate()
+    {
+        let jpeg = crate::browse::devices::solid_bmp(64, 48, *colour);
+        let id = phone.put(
+            &format!("Internal shared storage/DCIM/Camera/PXL_2026111{i}_183012345.jpg"),
+            &jpeg,
+            taken,
+        );
+        phone.set_thumbnail(&id, &jpeg);
     }
+    phone.put(
+        "Internal shared storage/Download/notes.txt",
+        b"Copied off the phone.\r\n",
+        taken,
+    );
+    phone.mkdirs("Internal shared storage/Music");
+    devices
 }
 
 /// A yes/no question with a confirm button label.
@@ -386,7 +390,8 @@ pub struct Seams {
     pub index: Arc<dyn MftIndex>,
     pub sign_in_task: Arc<dyn SignInTask>,
     pub shell_new: Arc<dyn ShellNewCatalog>,
-    pub devices: Arc<dyn PortableDeviceSource>,
+    /// Phones and cameras over MTP. The harness's is in memory.
+    pub devices: Arc<dyn bb_devices::DeviceSource>,
     /// Runs a retry the user agreed to with administrator rights.
     pub elevated: ElevatedRunner,
     /// Answers a program that asked the user to choose a file here.
@@ -407,7 +412,7 @@ impl Seams {
             index: probes.index.clone(),
             sign_in_task: Arc::new(NoSignInTask),
             shell_new: Arc::new(CannedShellNew),
-            devices: Arc::new(CannedDevices),
+            devices: canned_devices(),
             elevated: Arc::new(NoElevation),
             replies: probes.clone(),
         };
@@ -436,7 +441,7 @@ impl Seams {
         seams.shell_new = Arc::new(SystemShellNew(
             data_dir.join(bb_settings::AppPaths::TEMPLATES_DIR_NAME),
         ));
-        seams.devices = Arc::new(crate::browse::portable_devices::ShellPortableDevices);
+        seams.devices = Arc::new(bb_devices::wpd::WpdDevices::new());
         seams.index = Arc::new(bb_shell::indexing::real_index_client(
             &data_dir.to_string_lossy(),
         ));

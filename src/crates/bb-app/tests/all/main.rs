@@ -3,6 +3,7 @@
 
 mod app;
 mod common;
+mod devices;
 mod dormant;
 mod features;
 mod ops;

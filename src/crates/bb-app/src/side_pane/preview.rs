@@ -137,6 +137,31 @@ pub fn split_lines(text: &str, spans: &[SyntaxSpan]) -> (Vec<String>, Vec<[u32; 
 /// The bytes of a path's front, from a real file or from inside a container. Bounding the read
 /// bounds the decompression, which is what a zip bomb cannot get around.
 fn open_bounded(inner: &Inner, path: &str, limit: i64) -> Result<Box<dyn Read>, String> {
+    // A file on a phone: its front, read over MTP into memory. The listing's cache already knows its
+    // object, so this is one read and no walk.
+    if let Some(on_device) = bb_devices::DevicePath::parse(path) {
+        let read = (|| -> std::io::Result<Vec<u8>> {
+            let (session, object) = inner.devices.resolve(&on_device, &CancelToken::new())?;
+            let mut bytes = Vec::new();
+            session.read(
+                &object.id,
+                Some(limit.saturating_add(1).max(0) as u64),
+                &mut |chunk| {
+                    bytes.extend_from_slice(chunk);
+                    Ok(())
+                },
+                &CancelToken::new(),
+            )?;
+            Ok(bytes)
+        })();
+        return read
+            .map(|b| Box::new(Cursor::new(b)) as Box<dyn Read>)
+            .map_err(|e| {
+                bb_devices::DeviceGoneError::in_error(&e)
+                    .map(|g| g.message.clone())
+                    .unwrap_or_else(|| "That file could not be read from the device.".to_string())
+            });
+    }
     if let Some(entry) = inner.fs.resolve(path)
         && !entry.is_root()
     {
@@ -442,6 +467,10 @@ impl Inner {
             );
         };
         if item.is_directory {
+            // A device never says how big a folder is, and nothing indexes one.
+            if bb_paths::is_device_path(&item.path) {
+                return message(v, "Folder");
+            }
             let text = match item.size {
                 Some(bytes) => format!("Folder  \u{b7}  {}", byte_size(bytes)),
                 None => "Folder  \u{b7}  size not indexed yet".to_string(),
@@ -469,12 +498,18 @@ impl Inner {
             return message(v, &explain(plan.refusal, count));
         }
 
-        let in_archive = self.fs.resolve(&item.path).is_some_and(|e| !e.is_root());
+        let on_device = bb_paths::is_device_path(&item.path);
+        // Read into memory rather than opened by path: an archive's entry, or a file on a phone.
+        let in_archive = on_device || self.fs.resolve(&item.path).is_some_and(|e| !e.is_root());
         let v = with(v, json!({"canChooseMode": true}));
         match plan.kind {
             PreviewKind::Hex => build_hex(self, v, &item.path, &plan),
-            // The host decodes the picture from the entry's bytes (`App::preview_read`).
+            // The host decodes the picture from the entry's bytes (`App::preview_read`); the flag
+            // means "from memory", a phone's file included.
             PreviewKind::Image => with(v, json!({"state": "image", "inArchive": in_archive})),
+            PreviewKind::Archive | PreviewKind::Font | PreviewKind::Media if on_device => {
+                message(v, "Copy this file to this PC to preview it.")
+            }
             PreviewKind::Text => build_text(self, v, &item.path, &plan, false),
             // A zip inside a zip is no virtual path at all (`ArchivePath::parse` refuses it), so
             // it is recognised by its folder.

@@ -859,7 +859,7 @@ fn a_saved_search_is_edited_under_a_new_name_and_a_workspace_renamed() {
 // ---- portable devices ---------------------------------------------------------------------------------
 
 #[test]
-fn portable_devices_are_read_off_the_thread_and_open_in_explorer() {
+fn portable_devices_are_read_off_the_thread_with_their_storages_and_open_in_explorer() {
     let f = Fixture::new();
     let first = call(&f, "devices.list", json!({}));
     assert!(
@@ -869,9 +869,19 @@ fn portable_devices_are_read_off_the_thread_and_open_in_explorer() {
     f.settle();
     let m = call(&f, "devices.list", json!({}));
     assert!(m["loaded"].as_bool().unwrap());
-    assert_eq!("Pixel 8", m["devices"][0]["name"]);
-    let path = m["devices"][0]["path"].as_str().unwrap().to_string();
-    call(&f, "devices.open", json!({ "path": path }));
+    let phone = &m["devices"][0];
+    assert_eq!("Pixel 8", phone["name"]);
+    let root = phone["path"].as_str().unwrap();
+    assert!(root.starts_with("::mtp\\"), "{phone}");
+    assert_eq!("Internal shared storage", phone["storages"][0]["name"]);
+    assert_eq!(
+        format!(r"{root}\Internal shared storage"),
+        phone["storages"][0]["path"].as_str().unwrap()
+    );
+    assert_eq!(false, phone["locked"]);
+    let explorer = phone["explorer"].as_str().unwrap().to_string();
+    assert!(explorer.starts_with("::{20D04FE0"), "{explorer}");
+    call(&f, "devices.open", json!({ "path": explorer }));
     let launched = f.probes.launches();
     assert_eq!(1, launched.len());
     assert!(

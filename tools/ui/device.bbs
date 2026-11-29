@@ -1,0 +1,57 @@
+# A phone browsed as folders. The run's phone is the canned "Pixel 8" (`seams::canned_devices`), held in
+# memory: a run never touches whatever is plugged into the machine.
+
+tree .
+refresh
+
+# The device's row in the tree browses it: its storage, then folders like any other.
+tree-device Pixel 8
+assert-count 1
+assert-row "Internal shared storage"
+shot 01-device
+enter Internal shared storage
+assert-row DCIM
+assert-row Download
+assert-row Music
+enter DCIM
+enter Camera
+assert-count 3
+shot 02-camera
+
+# Tiles: each picture is the phone's own thumbnail, fetched into the cache and decoded from there.
+thumbnails 0.5
+settle-thumbnails
+shot 02b-tiles
+thumbnails 0
+
+# The thumbnails are kept on this PC, and the History page says so, with their size and a way to clear them.
+settings history
+shot 02c-settings
+settings close
+
+# A photo previews from memory: read over MTP, never opened by path.
+select PXL_20261110_183012345.jpg
+preview on
+settle-preview
+assert-preview image
+shot 03-preview
+
+# Up from the camera roll and into Download: a text file previews as text.
+up
+up
+enter Download
+select notes.txt
+settle-preview
+assert-preview text
+shot 04-text
+preview off
+
+# A delete on a phone is always for good, whichever key asked: the card says so, with no survey.
+dialog delete
+
+# Copied off the phone into the run's own folder, through the ordinary queue. Nothing to undo.
+copy notes.txt to .
+go .
+assert-exists notes.txt
+
+state

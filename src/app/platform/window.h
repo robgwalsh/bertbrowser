@@ -89,6 +89,8 @@ public:
     std::function<void()> on_system_settings_changed;
     // What is on the clipboard changed (WM_CLIPBOARDUPDATE, once the window listens for it).
     std::function<void()> on_clipboard_changed;
+    // A device arrived or left (WM_DEVICECHANGE: an interface the window registered for, or the device tree).
+    std::function<void()> on_devices_changed;
     // Application messages (WM_APP..0xBFFF), seen before anything else; true = handled. How the core's
     // events reach the UI thread: its sink PostMessages here and this handler drains them.
     std::function<bool(UINT msg, WPARAM wp, LPARAM lp)> on_message;

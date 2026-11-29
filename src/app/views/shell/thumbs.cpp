@@ -1,5 +1,7 @@
 #include "views/shell/thumbs.h"
 
+#include "views/panes/pane_images.h"
+
 #include <objbase.h>
 #include <shobjidl.h>
 #include <shlobj.h>
@@ -55,6 +57,14 @@ ThumbnailService::~ThumbnailService() {
 
 void ThumbnailService::request(uint64_t row_id, size_t row, uint32_t px, ui::ThumbnailSink& sink) {
     Job job{row_id, row_path_ ? row_path_(row) : std::wstring(), px, &sink};
+    if (job.path.rfind(L"::mtp\\", 0) == 0) {
+        {
+            std::lock_guard<std::mutex> lock(mu_);
+            cancelled_.erase(std::remove(cancelled_.begin(), cancelled_.end(), row_id), cancelled_.end());
+        }
+        ask_device(row_id, job.path, px, sink);
+        return;
+    }
     {
         std::lock_guard<std::mutex> lock(mu_);
         cancelled_.erase(std::remove(cancelled_.begin(), cancelled_.end(), row_id), cancelled_.end());
@@ -64,20 +74,77 @@ void ThumbnailService::request(uint64_t row_id, size_t row, uint32_t px, ui::Thu
 }
 
 void ThumbnailService::cancel(uint64_t row_id) {
-    std::lock_guard<std::mutex> lock(mu_);
-    for (auto it = jobs_.begin(); it != jobs_.end(); ++it) {
-        if (it->row_id == row_id) {
-            jobs_.erase(it);
-            return;
+    std::wstring device_path;
+    {
+        std::lock_guard<std::mutex> lock(mu_);
+        for (auto it = waiting_.begin(); it != waiting_.end(); ++it) {
+            if (it->row_id == row_id) {
+                device_path = it->path;
+                waiting_.erase(it);
+                break;
+            }
+        }
+        if (device_path.empty()) {
+            for (auto it = jobs_.begin(); it != jobs_.end(); ++it) {
+                if (it->row_id == row_id) {
+                    jobs_.erase(it);
+                    return;
+                }
+            }
+            // Already running or finished: the answer is dropped on its way in.
+            cancelled_.push_back(row_id);
         }
     }
-    // Already running or finished: the answer is dropped on its way in.
-    cancelled_.push_back(row_id);
+    // Scrolled away before the phone was asked: it is not asked.
+    if (!device_path.empty() && device_cancel) device_cancel(device_path);
 }
 
 size_t ThumbnailService::pending() const {
     std::lock_guard<std::mutex> lock(mu_);
-    return jobs_.size() + running_.load() + done_.size();
+    return jobs_.size() + running_.load() + done_.size() + waiting_.size();
+}
+
+void ThumbnailService::ask_device(uint64_t row_id, const std::wstring& path, uint32_t px, ui::ThumbnailSink& sink) {
+    const DeviceThumbAnswer answer = device_thumb ? device_thumb(path) : DeviceThumbAnswer{};
+    switch (answer.state) {
+        case DeviceThumbAnswer::State::Ready: {
+            {
+                std::lock_guard<std::mutex> lock(mu_);
+                jobs_.push_back(Job{row_id, answer.file, px, &sink, true});
+            }
+            cv_.notify_one();
+            break;
+        }
+        case DeviceThumbAnswer::State::Pending: {
+            std::lock_guard<std::mutex> lock(mu_);
+            waiting_.push_back({row_id, path, px, &sink});
+            break;
+        }
+        case DeviceThumbAnswer::State::None:
+            // No picture for this one: the tile keeps its glyph.
+            finish({row_id, &sink, nullptr});
+            break;
+    }
+}
+
+void ThumbnailService::device_ready() {
+    std::vector<Waiting> again;
+    {
+        std::lock_guard<std::mutex> lock(mu_);
+        again.swap(waiting_);
+    }
+    for (const Waiting& w : again) ask_device(w.row_id, w.path, w.px, *w.sink);
+}
+
+void ThumbnailService::finish(Done done) {
+    bool post = false;
+    {
+        std::lock_guard<std::mutex> lock(mu_);
+        done_.push_back(std::move(done));
+        post = !notified_;
+        notified_ = true;
+    }
+    if (post && window_) PostMessageW(window_, WM_BB_THUMBS, 0, 0);
 }
 
 void ThumbnailService::drain() {
@@ -114,7 +181,9 @@ void ThumbnailService::work() {
             jobs_.pop_front();
             ++running_;
         }
-        ui::ThumbPtr image = shell ? shell_image(job.path, job.px) : generate(job.path, job.px);
+        ui::ThumbPtr image = job.decode_file ? decode_picture_file(job.path, job.px)
+                             : shell        ? shell_image(job.path, job.px)
+                                            : generate(job.path, job.px);
         bool post = false;
         {
             std::lock_guard<std::mutex> lock(mu_);

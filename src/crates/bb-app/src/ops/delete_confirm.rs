@@ -92,6 +92,37 @@ impl Inner {
             undo
         };
 
+        // On a phone: no planner and no survey (both read the disk), and no Recycle Bin either, so
+        // every delete is for good whichever key asked, and the card says so.
+        if paths.iter().any(|p| bb_paths::is_device_path(p)) {
+            let what = if paths.len() == 1 {
+                format!("'{}'", bb_paths::file_name(&paths[0]))
+            } else {
+                format!("{} items", thousands(paths.len() as i64))
+            };
+            let device = bb_devices::DevicePath::parse(&paths[0])
+                .and_then(|d| self.devices.name_of(&d.key))
+                .unwrap_or_else(|| "The device".to_string());
+            *lock(&self.extra.delete.pending) = Some(Pending {
+                paths: paths.clone(),
+                mode: DeleteMode::Permanent,
+                rows: Vec::new(),
+                measured: Arc::default(),
+                cancel: CancelToken::new(),
+            });
+            return Ok(json!({
+                "hasWork": true,
+                "archive": false,
+                "device": true,
+                "permanent": true,
+                "title": "Delete",
+                "heading": format!("Delete {what} from {device}?"),
+                "undoHint": format!("{device} has no Recycle Bin."),
+                "problems": null,
+                "items": [],
+            }));
+        }
+
         // Inside an archive: no planner, no survey and no Recycle Bin. The container is rewritten
         // without the entries, and the whole original is what Undo puts back.
         if crate::ops::arch::archive_of(&paths[0]).is_some() {

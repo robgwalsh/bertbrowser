@@ -189,6 +189,9 @@ void MainView::handle(const BbEvent& e) {
             if (e.a == 22) refresh_tool(L"disk-usage-show");
             if (e.a == 23) refresh_tool(L"compare-files-show");
             if (e.a == 24) sync_devices(false);
+            if (e.a == 27) {
+                for (auto& kv : by_tab_) kv.second->device_thumbnails_ready();
+            }
             if (e.a == 13) {
                 for (auto& kv : by_tab_) {
                     if (kv.second->metadata()) kv.second->metadata()->refresh();

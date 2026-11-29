@@ -15,7 +15,6 @@ use windows_sys::Win32::Storage::FileSystem::{
 };
 
 use crate::app::{Inner, lock};
-use crate::browse::tabs::tab_title;
 use crate::commands::Ctx;
 use crate::commands::keys::CUSTOM_PREFIX;
 use crate::events::Model;
@@ -223,6 +222,10 @@ impl Inner {
         if ctx.in_archive_now() {
             return Some("Not available inside an archive.".to_string());
         }
+        // A command is handed paths, and an object on a device has none another program can open.
+        if ctx.in_device_now() {
+            return Some("Not available on a phone or camera.".to_string());
+        }
         let (files, dirs) = ctx.target_counts();
         if (files > 0 && command.applies_to_files) || (dirs > 0 && command.applies_to_directories) {
             return None;
@@ -300,7 +303,7 @@ impl Inner {
             for t in &p.tabs {
                 if let Some(cell) = shell.tabs.get(t) {
                     let path = lock(cell).path.clone();
-                    out.push((path.clone(), tab_title(&path)));
+                    out.push((path.clone(), self.title_of(&path)));
                 }
             }
         }

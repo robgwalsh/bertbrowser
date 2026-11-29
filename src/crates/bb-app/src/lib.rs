@@ -47,9 +47,9 @@ pub use ops::launching::is_launch_command;
 pub use pool::{IDLE_TIDY, IdleHook, set_idle_hook, tidy_all};
 pub use requests::remaining_after_start;
 pub use seams::{
-    AppConflictPrompt, ElevatedRunner, ElevationLauncher, HarnessProbes, LaunchRequest,
-    NoElevation, ProcessLauncher, PushedAppearance, Seams, SystemAppearanceSource,
-    SystemProcessLauncher, UserConfirm, UserNotice,
+    AppConflictPrompt, CANNED_PHONE_PNP_ID, ElevatedRunner, ElevationLauncher, HarnessProbes,
+    LaunchRequest, NoElevation, ProcessLauncher, PushedAppearance, Seams, SystemAppearanceSource,
+    SystemProcessLauncher, UserConfirm, UserNotice, canned_devices,
 };
 pub use services::settings::{PAGE_KEYS, SETTINGS_PAGES};
 pub use side_pane::gif_player::{GifOpenError, GifPlayer};

@@ -538,7 +538,8 @@ std::unique_ptr<Widget> delete_dialog(DialogContext& cx, bool permanent) {
         list->set_entries(std::move(entries));
     };
     fill_list(json::Value{});
-    if (!p["archive"].boolean()) {
+    // The survey measures on disk: nothing to measure inside an archive or on a phone.
+    if (!p["archive"].boolean() && !p["device"].boolean()) {
         auto* totals = c.body->emplace<LiveBody>(main, &MainView::on_delete_survey, [core, fill_list](LiveBody& body) {
             json::Value s;
             try {

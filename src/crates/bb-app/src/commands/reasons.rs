@@ -165,6 +165,7 @@ impl Inner {
             "file.open-terminal" => self.verb_reason(ctx, FileVerb::OpenInTerminal),
             "file.open-vscode" => self.verb_reason(ctx, FileVerb::OpenInVSCode),
             "file.edit-in-bertcut" => self.verb_reason(ctx, FileVerb::EditInBertCut),
+            "file.new-file" if ctx.in_device => s("New files cannot be made on a phone or camera."),
             "file.new-folder" | "file.new-file" => self.verb_reason(ctx, FileVerb::New),
             "file.rename" => self.verb_reason(ctx, FileVerb::Rename),
             "file.delete" => self.verb_reason(ctx, FileVerb::Delete),
@@ -326,6 +327,8 @@ impl Inner {
             "app.bookmark-folder" => {
                 if ctx.path.is_empty() {
                     s("There is no folder here to bookmark.")
+                } else if ctx.in_device {
+                    s("Not available on a phone or camera.")
                 } else if ctx.in_archive {
                     s("Not available inside an archive.")
                 } else {

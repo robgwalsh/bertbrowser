@@ -183,6 +183,12 @@ pub struct AppSettings {
     /// attaches to a helper that is already there, and a banner offers to start one otherwise.
     pub start_indexer_at_launch: bool,
 
+    /// Whether the thumbnails a phone or camera hands over are kept on this PC (under the data
+    /// directory, capped), so its camera roll draws at once the next time. On by default: they are
+    /// the device's own small pictures, and the History page can clear them. Off, they last the
+    /// session only.
+    pub keep_device_thumbnails: bool,
+
     /// How long recorded changes are kept, in hours — one of `ChangeLogPolicy::RETENTION_OPTIONS`.
     pub file_change_retention_hours: i32,
 
@@ -345,6 +351,7 @@ impl Default for AppSettings {
             checksum_algorithms: ChecksumAlgorithm::Sha256.name().to_string(),
             record_file_changes: false,
             start_indexer_at_launch: false,
+            keep_device_thumbnails: true,
             file_change_retention_hours: ChangeLogPolicy::DEFAULT_RETENTION_HOURS,
             change_timeline_mark_utc: None,
             undo_max_steps: None,

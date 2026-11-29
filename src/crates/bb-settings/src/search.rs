@@ -191,6 +191,24 @@ impl SettingsIndex {
             "Clear history now",
             &["delete change log", "wipe", "privacy"],
         ),
+        entry(
+            "history",
+            "Keep phone thumbnails on this PC",
+            &[
+                "phone",
+                "camera",
+                "mtp",
+                "device",
+                "thumbnail cache",
+                "pixel",
+                "android",
+            ],
+        ),
+        entry(
+            "history",
+            "Clear phone thumbnails",
+            &["phone", "thumbnail cache", "privacy", "free space"],
+        ),
         entry("undo", "Undo/Redo", &["revert", "history"]),
         entry(
             "undo",

@@ -15,6 +15,7 @@ bb-benchmarking = { path = "../bb-benchmarking" }
 bb-integration = { path = "../bb-integration" }
 bb-theming = { path = "../bb-theming" }
 bb-commands = { path = "../bb-commands" }
+bb-devices = { path = "../bb-devices" }
 bb-elevation = { path = "../bb-elevation" }
 bb-settings = { path = "../bb-settings" }
 bb-tools = { path = "../bb-tools" }

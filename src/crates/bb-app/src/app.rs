@@ -311,6 +311,9 @@ pub(crate) struct Inner {
     /// The real file system with archives made to look like folders (a path inside one lists its
     /// entries); an ordinary path never reaches the archive code.
     pub fs: Arc<bb_core::archives::ArchiveAwareFileSystemService>,
+    /// Phones and cameras: what `fs` lists a `::mtp\` path through, and what everything that reads or
+    /// writes a device object asks.
+    pub devices: Arc<bb_devices::Devices>,
     pub pool: WorkerPool,
     pub shell: Mutex<Shell>,
     pub next_id: AtomicU64,
@@ -388,9 +391,15 @@ impl App {
         };
         // Read by every search, and moved by the Preview page. Spec: App.xaml.cs (per search).
         let content_budget = Arc::new(AtomicI64::new(i64::from(settings.search_content_max_bytes)));
+        // Devices under archives: a `::mtp\` path is refused by the archive parser's first check and
+        // goes straight through to the device layer, so `fs` keeps one type for every caller.
+        let devices = Arc::new(bb_devices::Devices::new(seams.devices.clone()));
         let fs = Arc::new(
             bb_core::archives::ArchiveAwareFileSystemService::with_passwords(
-                Arc::new(LocalFileSystem),
+                Arc::new(bb_devices::DeviceAwareFileSystemService::new(
+                    Arc::new(LocalFileSystem),
+                    devices.clone(),
+                )),
                 Arc::new(bb_core::archives::LibraryArchiveReader::default()),
                 passwords.clone(),
                 bb_core::archives::ArchiveCache::default(),
@@ -423,6 +432,7 @@ impl App {
             dir_sizes: DirSizeRepository::new(db.clone()),
             search,
             fs,
+            devices,
             shell: Mutex::new(Shell {
                 layout,
                 panes,
@@ -462,6 +472,18 @@ impl App {
         trace.mark(StartupMarks::THEME_READY);
         inner.start_transfer_thread();
         inner.index_attach();
+        // A device that says its contents changed refreshes the tabs showing it.
+        let weak = Arc::downgrade(&inner);
+        inner.seams.devices.on_change(Arc::new(move |_key: &str| {
+            if let Some(inner) = weak.upgrade() {
+                inner.device_contents_changed();
+            }
+        }));
+        // Copies opened from a phone last time (a crash skips the clearing at close). Never from a
+        // scripted run, which shares the temp folder with the user's own window.
+        if matches!(inner.config.fakes, Fakes::None) {
+            inner.schedule_quiet(|_| crate::browse::devices::clear_open_copies());
+        }
         Ok(App { inner })
     }
 
@@ -501,6 +523,10 @@ impl App {
     /// Stops accepting work and joins the threads. Idempotent.
     pub fn shutdown(&self) {
         self.inner.shutdown();
+        self.inner.extra.device_thumbs.clear_session();
+        if matches!(self.inner.config.fakes, Fakes::None) {
+            crate::browse::devices::clear_open_copies();
+        }
     }
 }
 

@@ -48,6 +48,7 @@ dependencies = [
  "bb-benchmarking",
  "bb-commands",
  "bb-core",
+ "bb-devices",
  "bb-elevation",
  "bb-integration",
  "bb-paths",
@@ -158,6 +159,20 @@ dependencies = [
  "serde",
  "serde_json",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "bb-devices"
+version = "2.0.0"
+dependencies = [
+ "bb-base",
+ "bb-file-fixtures",
+ "bb-files",
+ "bb-fixtures",
+ "bb-paths",
+ "bb-workspace-hack",
+ "windows",
+ "windows-core",
 ]
 
 [[package]]

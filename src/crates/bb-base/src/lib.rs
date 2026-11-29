@@ -7,6 +7,7 @@ pub mod archives;
 pub mod attributes;
 pub mod cancel;
 pub mod cli;
+pub mod devices;
 pub mod format;
 pub mod fs;
 pub mod path_parts;

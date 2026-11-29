@@ -71,7 +71,10 @@ impl Inner {
                 Ok(())
             }
             "nav.goto" => {
-                let seed = if path.is_empty() || ArchivePathCheck::in_archive(path) {
+                let seed = if path.is_empty()
+                    || bb_paths::is_device_path(path)
+                    || ArchivePathCheck::in_archive(path)
+                {
                     String::new()
                 } else if path.ends_with('\\') {
                     path.clone()

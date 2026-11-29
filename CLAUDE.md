@@ -70,6 +70,9 @@ against a scratch data directory. Exception: the user explicitly asking you to l
     folders), `models::FileEntry`, `rename`, `delete`, `transfer`, `newitem`, `shortcuts`, `timestamps`,
     `equality` (the definition of "the same file", which transfer and compare both ask).
   - `bb-archives` - archives browsed as folders, and the compression crates (on `bb-files`, `bb-search`).
+  - `bb-devices` - phones and cameras over MTP (Windows Portable Devices) browsed as folders: the session
+    seam, the path-to-object cache, the listing decorator, thumbnails, transfers, the WPD actors, and
+    `fake` (on `bb-files`).
   - `bb-core` - only what joins the index to the file system: `fs`'s search service, crawler and
     watcher, plus `models`, `updates`. It re-exports every crate above at its old path (`bb_core::data`,
     `bb_core::transfer`, `bb_core::fs::ReadOnlyFile`), so code written against one big crate still reads so.
@@ -167,6 +170,7 @@ behavior - this table only says where.
 | Change timeline ("What changed") | `core/changes/*`, `core/data/change_log.rs`, `app/tools/changes.rs`, History page of `settings_view.cpp` |
 | Elevated file-op retry | `src/crates/bb-elevator`, `core/elevation/*`, `core/ipc/elevation_protocol.rs`, `shell/elevation.rs` |
 | Launching other programs | `shell/launcher.rs`, `app/ops/launching.rs`, `core/launch/*`, `shell/run_as.rs` |
+| Phones / cameras (MTP) | `bb-devices/src` (`session` seam, `browser` path cache, `aware` decorator, `transfer`, `thumbs`, `wpd/*`, `fake`), `base/devices/device_path.rs`, `bb-paths/src/device.rs`, `app/browse/{devices,device_thumbs}.rs`, `app/ops/device.rs`, `canned_devices` in `app/seams.rs`, ui: `folder_tree.cpp` (device rows), `thumbs.cpp` (device thumbnails), `MainView` `WM_DEVICECHANGE`, `tools/ui/device.bbs` |
 | Shell context menu (7-Zip, Git, TortoiseSVN...) | `core/shellmenu/*` (`keys`, `rules`, `built_in`, `layout`, `separators`, `static_verb`), ui: `shell_menu_real.cpp` (hosts the handlers), `ops_menus.cpp` (composer), Context menu page `settings_ctxmenu.cpp`, `harness/canned_shell_menu.h`, `tools/ui/shellmenu.bbs` |
 | Startup / CLI / single instance | `core/cli/*`, `shell/single_instance.rs`, `core/ipc/instance_endpoint.rs`, `bb-ffi/src/startup.rs`, `app/requests.rs`, ui: `src/app/app/main.cpp` |
 | Picker mode (`--pick`, another program asks for a file) | `base/cli/pick.rs` (`PickRequest`, the `PICK` wire line in `navigation_request.rs`), `app/browse/pick.rs`, `shell/reply_pipe.rs`, `ReplyChannels` in `app/seams.rs`, ui: `TabView::sync_pick` (`tab_view.cpp`), `tools/ui/pick.bbs` |
@@ -199,6 +203,10 @@ behavior - this table only says where.
 - **Static CRT on both sides.** C++ is `/MT` (`CMAKE_MSVC_RUNTIME_LIBRARY`), Rust is
   `+crt-static` (`.cargo/config.toml`). They must match or the staticlib link yields duplicate CRT
   symbols and heap-crossing bugs. A side effect is no VC redistributable in `Setup.exe`.
+- **Never `/DELAYLOAD` a DLL both sides import under different spellings.** Rust's raw-dylib says `propsys.dll`,
+  the SDK's import libs `PROPSYS.dll`; link.exe gives them one descriptor and wires the second spelling's stubs to
+  it, so the first call through one dies in `__delayLoadHelper2` (it was Properties on a file).
+  `delay_import_check` runs after every link of `BertBrowser.exe` and fails the build on it (`src/app/CMakeLists.txt`).
 - **The window starts on WARP and moves to the GPU later** (`main.cpp`, `gfx::HardwareDeviceLoader`,
   `Window::use_hardware_when_ready`). A hardware `D3D11CreateDevice` loads the GPU's driver and took ~180 ms
   here, 80% of the time to first listing; WARP takes ~10 ms, on a thread of its own beside `bb_app_create`. The
@@ -304,6 +312,20 @@ behavior - this table only says where.
   loop of single selections: invert over 10,000 rows was 9.5 s that way, 0.2 s as one.
 - **Directory sizes are never computed on demand.** All numbers come from `dir_size_cache`, filled by
   the MFT pass. A missing row means *unknown* and must render blank, **never zero**.
+- **A phone is a `::mtp\<key>\<storage>\...` path, and like an archive path it must never reach a
+  `PathKey`-keyed table** (search, bookmarks, saved searches, compare, the change log and
+  `dir_size_cache` each refuse one). No Win32 file API resolves one, and `bb-paths` treats `::mtp\<key>` as
+  a root so `canonicalize` never runs `GetFullPathNameW` on it. The key is a hash of the PnP id; the
+  breadcrumb and title show the device's name. MTP knows objects by id, so `Devices` caches each folder's
+  listing and walks names through it. A folder is **one bulk property read**. A thumbnail is **the
+  device's own** (`WPD_RESOURCE_THUMBNAIL`), cached on disk (`keepDeviceThumbnails`, History page) and
+  handed to C++ as a file, since a thumbnail worker may not call the FFI. Each device has two WPD
+  connections on MTA actor threads (`PortableDeviceFTM` calls back on its own threads): browsing, where
+  listings go before thumbnails, and copying. Transfers are planned by the ordinary `TransferPlanner` over
+  `DeviceTransferProbe` and written by `DeviceTransferExecutor`. **No device operation has an undo
+  record**, so a copy never displaces, a move's Replace recycles on disk or deletes on the device only
+  after the new file landed, and every device delete is permanent and says so. A harness run uses
+  `canned_devices`, never what is plugged in.
 - **Virtual (in-archive) paths must never reach a `PathKey`-keyed table.** `C:\x\a.zip\src` is a real
   Windows path syntactically, so it *would* land inside `prefix_bounds(C:\x)` - bookmarks, search and
   disk-usage each explicitly refuse a virtual root.

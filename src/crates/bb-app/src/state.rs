@@ -52,6 +52,10 @@ pub(crate) struct Extra {
     pub current_workspace: Mutex<Option<String>>,
     /// The History window's last model, answered while an undo walk holds the history.
     pub history_cache: Mutex<serde_json::Value>,
+    /// Thumbnails of a phone's pictures, and the queue that fetches them.
+    pub device_thumbs: crate::browse::device_thumbs::DeviceThumbs,
+    /// A device said its contents changed and the tabs showing one have not merged yet.
+    pub device_change_pending: std::sync::atomic::AtomicBool,
 }
 
 impl Extra {
@@ -83,6 +87,8 @@ impl Extra {
             new_types_import: Mutex::default(),
             current_workspace: Mutex::default(),
             history_cache: Mutex::new(serde_json::json!({ "rows": [], "count": 0 })),
+            device_thumbs: crate::browse::device_thumbs::DeviceThumbs::new(paths.data_dir()),
+            device_change_pending: Default::default(),
         }
     }
 }

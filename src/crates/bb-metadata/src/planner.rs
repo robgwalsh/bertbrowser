@@ -224,9 +224,10 @@ impl<'a> MetadataEditPlanner<'a> {
 
     /// Whether a path names an entry inside an archive. Asked of its folder, never of its own
     /// name: an EPUB or a .docx-shaped zip is an archive too, and standing on one is not being
-    /// in it.
+    /// in it. A file on a phone or camera counts too: it has no path a codec can open or rewrite.
     pub fn is_inside_archive(path: &str) -> bool {
-        directory_name(path).is_some_and(|dir| ArchivePath::looks_virtual(&dir))
+        bb_paths::is_device_path(path)
+            || directory_name(path).is_some_and(|dir| ArchivePath::looks_virtual(&dir))
     }
 }
 

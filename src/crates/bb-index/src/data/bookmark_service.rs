@@ -26,7 +26,10 @@ impl BookmarkService {
     /// `is_under` then places it strictly inside the archive's own containing folder, so one such
     /// row would make every subtree range scan over that folder start returning archive interiors.
     pub fn add(&self, path: &str, is_directory: bool) -> Result<bool> {
-        if ArchivePath::parse(path, |p| Path::new(p).is_file()).is_some() {
+        // A device path (`::mtp\...`) is refused for the same reason.
+        if ArchivePath::parse(path, |p| Path::new(p).is_file()).is_some()
+            || bb_paths::is_device_path(path)
+        {
             return Ok(false);
         }
         self.repository.add(path, is_directory)

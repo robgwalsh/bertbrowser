@@ -195,6 +195,10 @@ public:
     void refresh_tooltips();
     ui::Button* side_button(int which) const { return side_buttons_[which]; }
     void drain_thumbnails();
+    // A phone's thumbnail landed in the core's cache: the tiles still waiting ask again.
+    void device_thumbnails_ready() {
+        if (thumbs_) thumbs_->device_ready();
+    }
     size_t thumbnails_pending() const { return thumbs_ ? thumbs_->pending() : 0; }
     void set_thumbnail_source(ThumbSource s);
     const std::wstring& path_text() const { return path_text_; }
@@ -455,7 +459,7 @@ public:
         dialog_anchor_.reset();
     }
     void refresh_tool(const std::wstring& kind);
-    void sync_devices(bool refresh);
+    void sync_devices(bool changed);
     void sync_wheel_speed();
     void sync_icon_size();
     void open_device(const std::wstring& path);
@@ -503,6 +507,9 @@ public:
     void refresh_index_windows();
     void refresh_changes(bool force);
     static constexpr UINT_PTR kChangesTimer = 0xBB01;
+    // A phone plugged in raises a burst of device messages; the list is read once they stop.
+    static constexpr UINT_PTR kDevicesTimer = 0xBB02;
+    HDEVNOTIFY device_notify_ = nullptr;
     // The Properties dialog's Details: the one path whose shell properties were last read, and what they were.
     std::pair<std::wstring, std::vector<std::pair<std::wstring, std::wstring>>>& properties_details() { return properties_details_; }
     void style_tool_window(ToolWindow& w);

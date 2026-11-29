@@ -267,7 +267,10 @@ namespace file_clipboard {
 
 bool put(const std::vector<std::wstring>& paths, bool cut) {
     auto* data = new DataObject();
-    data->put(CF_HDROP, hdrop_bytes(paths));
+    // A phone's files have no path another program can open: only this app's panes are offered them.
+    const bool on_device = std::any_of(paths.begin(), paths.end(), [](const std::wstring& p) { return p.rfind(L"::mtp\\", 0) == 0; });
+    if (on_device) data->put(items_format(), list_of(paths, 0));
+    else data->put(CF_HDROP, hdrop_bytes(paths));
     data->put(preferred_format(), dword_bytes(cut ? DROPEFFECT_MOVE : DROPEFFECT_COPY));
     bool ok = SUCCEEDED(OleSetClipboard(data));
     // Rendered onto the clipboard now, so the files stay there after this window has gone.
@@ -300,7 +303,7 @@ std::optional<ClipboardFiles> get() {
     return out;
 }
 
-bool has_files() { return IsClipboardFormatAvailable(CF_HDROP) != FALSE; }
+bool has_files() { return IsClipboardFormatAvailable(CF_HDROP) != FALSE || IsClipboardFormatAvailable(items_format()) != FALSE; }
 
 void clear() {
     if (!OpenClipboard(nullptr)) return;
@@ -601,8 +604,10 @@ void FileDrag::start(uint64_t tab, MouseButton button) {
 
     auto* data = new DataObject();
     data->put(items_format(), list_of(paths, 0));
-    // What makes this a drag source for Explorer, editors, browsers and mail clients.
-    data->put(CF_HDROP, hdrop_bytes(paths));
+    // What makes this a drag source for Explorer, editors, browsers and mail clients. Not for a phone's files:
+    // their `::mtp\` paths are no path another program can open, so only this app's own panes take them.
+    const bool on_device = std::any_of(paths.begin(), paths.end(), [](const std::wstring& p) { return p.rfind(L"::mtp\\", 0) == 0; });
+    if (!on_device) data->put(CF_HDROP, hdrop_bytes(paths));
     // Ask for a copy: between two folders on one volume Explorer would otherwise default to a move, and
     // dragging a file into another program should add it there rather than quietly take it out of the
     // folder being browsed. Shift still overrides this.

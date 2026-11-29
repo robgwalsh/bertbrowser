@@ -10,6 +10,7 @@
 
 pub(crate) mod arch;
 pub(crate) mod delete_confirm;
+pub(crate) mod device;
 pub(crate) mod launching;
 pub(crate) mod newitem;
 pub(crate) mod shell_link;
@@ -40,6 +41,7 @@ use crate::app::{Inner, Job, JobBody, OpState, UndoSummary, lock};
 use crate::events::AppEvent;
 use crate::ids::{AppError, AppResult, OpId};
 use crate::ops::ui::{JobMeta, TransferTracker};
+pub(crate) use device::device_involved;
 
 /// Lets a long operation's status line change at most every 50 ms. Set per item it was one event, and one
 /// whole pass of the window, per file: most of what deleting two thousand small files cost. A line a person can
@@ -405,6 +407,9 @@ impl Inner {
         paste: bool,
         cancel: &CancelToken,
     ) -> (bool, String) {
+        if device_involved(sources, destination) {
+            return self.run_device_transfer(sources, destination, verb, paste, cancel);
+        }
         let planner = TransferPlanner::default();
         let mut plan = planner.plan(sources, destination, verb);
 
@@ -601,6 +606,15 @@ impl Inner {
         if paths.is_empty() {
             return Err(AppError::Invalid("nothing to delete".into()));
         }
+        // On a phone every delete is for good, whichever key asked: there is no Recycle Bin there.
+        if paths.iter().any(|p| bb_paths::is_device_path(p)) {
+            if !paths.iter().all(|p| bb_paths::is_device_path(p)) {
+                return Err(AppError::Invalid(
+                    "Items on a device and on this PC cannot be deleted together.".into(),
+                ));
+            }
+            return self.op_device_delete(paths);
+        }
         // Inside a container a delete is a rewrite of it, held so it can be taken back.
         if let Some(first) = crate::ops::arch::archive_of(&paths[0]) {
             let mut edits = Vec::new();
@@ -750,6 +764,14 @@ impl Inner {
         if paths.is_empty() {
             return Err(AppError::Invalid("nothing to rename".into()));
         }
+        if bb_paths::is_device_path(&paths[0]) {
+            if paths.len() != 1 {
+                return Err(AppError::Invalid(
+                    "On a phone or camera, items are renamed one at a time.".into(),
+                ));
+            }
+            return self.op_device_rename(paths[0].clone(), pattern);
+        }
         if let Some(a) = crate::ops::arch::archive_of(&paths[0]) {
             if paths.len() != 1 {
                 return Err(AppError::Invalid(
@@ -785,6 +807,11 @@ impl Inner {
     ) -> AppResult<OpId> {
         if paths.is_empty() {
             return Err(AppError::Invalid("nothing to rename".into()));
+        }
+        if paths.iter().any(|p| bb_paths::is_device_path(p)) {
+            return Err(AppError::Invalid(
+                "On a phone or camera, items are renamed one at a time, by name.".into(),
+            ));
         }
         self.submit(
             "Rename",

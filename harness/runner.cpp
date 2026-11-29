@@ -564,8 +564,8 @@ void Runner::install_core_navigation() {
         tv->on_middle(chain.back());
         s_.settle(200);
     };
-    // tree-device <name> -- double-clicks the portable device row of that name (the run's canned one is
-    // "Pixel 8"): Explorer is asked for it through the launcher, which a run refuses and counts.
+    // tree-device <name> -- clicks the portable device row of that name (the run's canned one is "Pixel 8",
+    // held in memory): the active tab browses it, its storages for rows.
     verbs_[L"tree-device"] = [this](const std::wstring& r) {
         const std::wstring name = require(r, "tree-device");
         s_.settle(200);
@@ -577,8 +577,8 @@ void Runner::install_core_navigation() {
             have += (have.empty() ? L"" : L", ") + provider.label(id);
             if (_wcsicmp(provider.label(id).c_str(), name.c_str()) != 0) continue;
             auto* tv = s_.view().tree_view();
-            if (!tv->on_activate) throw std::runtime_error("tree-device: the tree has no double-click handler");
-            tv->on_activate(id);
+            if (!tv->on_select) throw std::runtime_error("tree-device: the tree has no selection handler");
+            tv->on_select(id);
             s_.settle(200);
             return;
         }

@@ -34,7 +34,9 @@ pub use models::{
     TransferPlan, TransferProgress, TransferRejection, TransferVerb, io_message,
 };
 pub use planner::TransferPlanner;
-pub use probe::{FileSystemTransferProbe, TransferEntry, TransferEntrySource, TransferProbe};
+pub use probe::{
+    EntryKind, FileSystemTransferProbe, TransferEntry, TransferEntrySource, TransferProbe,
+};
 pub use queue_rules::{QueuedJobState, QueuedJobSummary, TransferQueueRules};
 pub use rate::TransferRate;
 pub use redo::TransferRedo;

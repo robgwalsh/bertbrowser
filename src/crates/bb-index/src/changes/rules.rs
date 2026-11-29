@@ -113,7 +113,8 @@ impl ChangeLogRules {
     /// The folder a timeline opened on `path` should watch: the path itself, or for somewhere inside
     /// an archive the archive's own folder. None for no path, meaning every drive.
     pub fn scope_for(path: Option<&str>, is_archive_file: impl Fn(&str) -> bool) -> Option<String> {
-        let path = path.filter(|p| !p.is_empty())?;
+        // The log records disk changes; a phone's folder has none, so the timeline covers every drive.
+        let path = path.filter(|p| !p.is_empty() && !bb_paths::is_device_path(p))?;
         match ArchivePath::parse(path, is_archive_file) {
             Some(inside) => Some(bb_paths::split_last(&inside.archive_file).0.to_string()),
             None => Some(path.to_string()),

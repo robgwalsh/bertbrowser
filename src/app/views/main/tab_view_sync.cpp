@@ -37,6 +37,23 @@ void TabView::sync_view_mode(const BbTabState& st) {
     }
     if (want && !thumbs_) {
         thumbs_ = std::make_unique<ThumbnailService>(main_.window().hwnd(), thumb_source_, [this](size_t row) { return adapter_.row_path(row); });
+        // A phone's pictures: the core fetches the device's own thumbnail into a file. Asked here, on the UI
+        // thread, as every core call is; never on a thumbnail worker.
+        thumbs_->device_thumb = [this](const std::wstring& path) {
+            const json::Value r = try_tool_call(main_, "devices.thumb", "{\"path\":" + json_quote(path) + "}");
+            DeviceThumbAnswer a;
+            const std::string state = r["state"].str();
+            if (state == "ready") {
+                a.state = DeviceThumbAnswer::State::Ready;
+                a.file = core::wide(r["file"].str());
+            } else if (state == "pending") {
+                a.state = DeviceThumbAnswer::State::Pending;
+            }
+            return a;
+        };
+        thumbs_->device_cancel = [this](const std::wstring& path) {
+            try_tool_call(main_, "devices.thumb-cancel", "{\"path\":" + json_quote(path) + "}");
+        };
         tiles_->set_thumbnails(thumbs_.get());
         tiles_->dpi_scale = static_cast<float>(main_.window().dpi()) / 96.0f;
     }

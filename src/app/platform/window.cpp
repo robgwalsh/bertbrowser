@@ -641,6 +641,10 @@ LRESULT Window::handle(UINT msg, WPARAM wp, LPARAM lp) {
         case WM_CLIPBOARDUPDATE:
             if (on_clipboard_changed) on_clipboard_changed();
             return 0;
+        case WM_DEVICECHANGE:
+            // DBT_DEVICEARRIVAL, DBT_DEVICEREMOVECOMPLETE, DBT_DEVNODES_CHANGED.
+            if (on_devices_changed && (wp == 0x8000 || wp == 0x8004 || wp == 0x0007)) on_devices_changed();
+            return TRUE;
         case WM_DPICHANGED:
             on_dpi_changed(wp, lp);
             return 0;

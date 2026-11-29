@@ -68,6 +68,7 @@ pub const PAGE_KEYS: &[&str] = &[
     "checksumAlgorithms",
     "recordFileChanges",
     "startIndexerAtLaunch",
+    "keepDeviceThumbnails",
     "fileChangeRetentionHours",
     "undoMaxSteps",
     "undoMaxHeldGigabytes",
@@ -288,6 +289,10 @@ impl Inner {
                 self.set_undo_budget(budget);
             }
             "recordFileChanges" | "fileChangeRetentionHours" => self.change_log_policy_changed(),
+            // Turned off, nothing of the phone's is kept: what was, goes now.
+            "keepDeviceThumbnails" if !lock(&self.settings).keep_device_thumbnails => {
+                self.extra.device_thumbs.clear_kept()
+            }
             k if THEME_KEYS.contains(&k) => self.theme_settings_changed(),
             _ => {}
         }

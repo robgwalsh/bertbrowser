@@ -35,10 +35,13 @@ pub struct PickState {
 /// Whether the tab could answer now, and when it cannot, why, in words for a tooltip.
 fn readiness(t: &TabData, request: &PickRequest) -> Result<(), String> {
     let in_archive = crate::commands::ArchivePathCheck::in_archive(&t.path);
+    let on_device = bb_paths::is_device_path(&t.path);
     match request.mode {
         PickMode::Save => {
             if t.path.is_empty() || (t.is_flattened && !t.is_flat_browse) {
                 Err("Go to the folder to save in.".to_string())
+            } else if on_device {
+                Err("A file cannot be saved straight onto a phone or camera.".to_string())
             } else if in_archive {
                 Err("A file cannot be saved inside an archive.".to_string())
             } else {
@@ -59,6 +62,12 @@ fn readiness(t: &TabData, request: &PickRequest) -> Result<(), String> {
             }
             if in_archive {
                 return Err("Extract the file first: nothing inside an archive can be opened by another program.".to_string());
+            }
+            if on_device {
+                return Err(
+                    "Copy the file to this PC first: another program cannot open it on the phone."
+                        .to_string(),
+                );
             }
             if !request.accepts(&row.name) {
                 return Err(format!(
@@ -239,6 +248,8 @@ impl Inner {
             let pick = t.pick.as_ref()?;
             if crate::commands::ArchivePathCheck::in_archive(&t.path) {
                 Some(format!("Extract {row_name} first to choose it."))
+            } else if bb_paths::is_device_path(&t.path) {
+                Some(format!("Copy {row_name} to this PC first to choose it."))
             } else if !pick.request.accepts(row_name) {
                 // An archive that is not what was asked for is still a folder to look in.
                 if bb_core::archives::ArchiveFormats::is_archive_name(row_name) {

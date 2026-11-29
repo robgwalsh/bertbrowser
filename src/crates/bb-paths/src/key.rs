@@ -46,6 +46,11 @@ impl PathKey {
         if let Some(end) = simple_absolute_len(path) {
             return Ok(path[..end].to_string());
         }
+        if let Some(root) = crate::device::device_root_len(path) {
+            // Never `GetFullPathNameW`: it would qualify `::mtp\...` against the current directory.
+            let trimmed = path.trim_end_matches(['\\', '/']);
+            return Ok(trimmed[..trimmed.len().max(root)].replace('/', "\\"));
+        }
         if path.trim().is_empty() {
             return Err(PathError::Empty);
         }
@@ -248,6 +253,9 @@ pub fn root_len(path: &str) -> usize {
     let is_sep = |c: u8| c == b'\\' || c == b'/';
     let is_drive = |s: &[u8]| s.len() >= 2 && s[0].is_ascii_alphabetic() && s[1] == b':';
 
+    if let Some(root) = crate::device::device_root_len(path) {
+        return root;
+    }
     if b.len() >= 4
         && is_sep(b[0])
         && is_sep(b[1])

@@ -42,6 +42,13 @@ impl CompareRefusal {
             );
         }
 
+        if bb_paths::is_device_path(left_path) || bb_paths::is_device_path(right_path) {
+            return Some(
+                "Comparing a phone or camera is not supported. Copy its files to this PC first."
+                    .to_string(),
+            );
+        }
+
         if !probe.directory_exists(left_path) || !probe.directory_exists(right_path) {
             return Some("Compare needs a folder on both sides.".to_string());
         }

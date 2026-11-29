@@ -137,7 +137,8 @@ go <path>                   navigate the active tab (relative paths resolve in t
 up | back | forward | refresh
 enter <name>                open a folder row, as double-click does
 tree-click <path>           click a folder in the sidebar tree (it must be showing already)
-tree-device <name>          double-click a portable device row (the run lists one, "Pixel 8"): asks Explorer
+tree-device <name>          click a portable device row (the run's one, "Pixel 8", is held in memory): browses it.
+                            Its files are at `go ::mtp\<key>\Internal shared storage\...` (key: `state`'s tab path)
 tree-expand <path> [on|off] toggle a row's chevron without selecting it (default on) — unlike
                             tree-click this doesn't navigate, so it won't promote/collapse siblings;
                             the only way to get two drive/device roots expanded at once

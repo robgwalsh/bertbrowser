@@ -148,6 +148,21 @@ impl Inner {
         kind: NewItemKind,
     ) -> AppResult<Value> {
         let directory = self.new_item_directory(tab, directory)?;
+        if bb_paths::is_device_path(&directory) {
+            // On a phone: folders only, and the name is checked here; a taken one is numbered on making.
+            let rejected = if kind == NewItemKind::File {
+                Some("New files cannot be made on a phone or camera.".to_string())
+            } else {
+                crate::ops::device::name_problem(name)
+            };
+            return Ok(json!({
+                "directory": directory,
+                "name": name.trim(),
+                "target": format!("{}\\{}", directory.trim_end_matches('\\'), name.trim()),
+                "ok": rejected.is_none(),
+                "rejected": rejected,
+            }));
+        }
         let plan = self.plan_new_item(&directory, name, kind);
         Ok(json!({
             "directory": plan.directory,
@@ -178,6 +193,15 @@ impl Inner {
         kind: NewItemKind,
     ) -> AppResult<OpId> {
         let directory = self.new_item_directory(tab, directory)?;
+        if bb_paths::is_device_path(&directory) {
+            return match kind {
+                NewItemKind::Folder => self.op_device_new_folder(directory, name.to_string()),
+                NewItemKind::File => Err(AppError::Invalid(
+                    "New files cannot be made on a phone or camera: make it here and copy it over."
+                        .into(),
+                )),
+            };
+        }
         let plan = self.plan_new_item(&directory, name, kind);
         if let Some(rejected) = &plan.rejected {
             let text = format!("The create was refused: {}", rejected.message);

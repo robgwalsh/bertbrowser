@@ -8,6 +8,7 @@ struct Tab {
     files: usize,
     folders: usize,
     in_archive: bool,
+    in_device: bool,
     search: bool,
     has_folder: bool,
     comparing: bool,
@@ -25,6 +26,7 @@ impl Default for Tab {
             files: 0,
             folders: 0,
             in_archive: false,
+            in_device: false,
             search: false,
             has_folder: true,
             comparing: false,
@@ -53,6 +55,10 @@ impl Tab {
     }
     fn in_archive(mut self) -> Tab {
         self.in_archive = true;
+        self
+    }
+    fn on_device(mut self) -> Tab {
+        self.in_device = true;
         self
     }
     fn search(mut self) -> Tab {
@@ -109,6 +115,7 @@ impl Tab {
             count: self.files + self.folders,
             files: self.files,
             in_archive: self.in_archive,
+            in_device: self.in_device,
             is_search_result: self.search,
             has_folder: self.has_folder,
             comparing: self.comparing,
@@ -434,4 +441,30 @@ fn a_video_inside_an_archive_says_to_extract_it() {
         Some("Extract this video to edit it.".to_string()),
         state.reason
     );
+}
+
+// Native only: a phone or camera. Each verb keeps the name it has anywhere else; only the ones that
+// work on a device can run there, and every other one says so.
+#[test]
+fn on_a_device_only_the_verbs_that_work_there_can_run() {
+    let s = tab().on_device().files(1).clipboard();
+    for verb in FileVerb::ALL {
+        let state = s.state(verb);
+        let elsewhere = tab().files(1).clipboard().state(verb);
+        assert_eq!(elsewhere.header, state.header, "{verb:?}");
+        if !elsewhere.visible {
+            assert!(!state.visible, "{verb:?}");
+            continue;
+        }
+        if FileVerbRules::works_on_device(verb) {
+            assert_eq!(elsewhere.enabled, state.enabled, "{verb:?}");
+        } else {
+            assert!(!state.enabled, "{verb:?} runs on a device");
+            assert_eq!(
+                Some("Not available on a phone or camera.".to_string()),
+                state.reason,
+                "{verb:?}"
+            );
+        }
+    }
 }

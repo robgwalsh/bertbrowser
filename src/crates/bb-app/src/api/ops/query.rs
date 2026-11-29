@@ -132,7 +132,9 @@ impl App {
             || (std::path::Path::new(dest).is_file()
                 && ArchiveFormats::is_archive_name(file_name(dest)));
         let ok = if archive {
-            !sources.iter().any(|s| ArchivePath::looks_virtual(s))
+            !sources
+                .iter()
+                .any(|s| ArchivePath::looks_virtual(s) || bb_paths::is_device_path(s))
         } else {
             self.inner.drop_has_work(&sources, dest, verb)
         };

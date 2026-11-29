@@ -44,13 +44,24 @@ public:
     bool drain();
     size_t pending() const;
 
-    // Phones, cameras and players under "This PC" (name, shell path), listed after the drives. They are leaves:
-    // their contents are no path the list can read. True when the rows changed. Spec: FolderTreeViewModel
-    // (the portable devices), PortableDeviceNodeViewModel.
-    bool set_devices(const std::vector<std::pair<std::wstring, std::wstring>>& devices);
+    // A phone, camera or player, listed after the drives: its own folder (`::mtp\<key>`), what Explorer is
+    // handed for it, and its storages, which are its children. Folders further down are browsed in the list:
+    // this provider reads the disk itself and cannot read a device.
+    struct DeviceRow {
+        std::wstring name, path, explorer;
+        std::vector<std::pair<std::wstring, std::wstring>> storages;  // (name, path)
+        bool operator==(const DeviceRow&) const = default;
+    };
+    // True when the rows changed. Spec: FolderTreeViewModel (the portable devices).
+    bool set_devices(const std::vector<DeviceRow>& devices);
+    // The device's own row (not one of its storages).
     bool is_device(uint64_t node) const;
+    // A device or one of its storages: a `::mtp\` path, never read from disk here.
+    bool on_device(uint64_t node) const;
+    // What Explorer is handed for a device's row; empty for anything else.
+    std::wstring explorer_path(uint64_t node) const;
     // A folder's full path; a device's name. Spec: MainWindow.xaml (the tree row's ToolTip, FullPath).
-    std::wstring tip(uint64_t node) const override { return is_device(node) ? label(node) : path_of(node); }
+    std::wstring tip(uint64_t node) const override { return on_device(node) ? label(node) : path_of(node); }
 
     std::wstring path_of(uint64_t node) const;
     // The nodes from the drive down to `path`, loading each level. Empty when the path is not under a drive.
@@ -77,7 +88,9 @@ private:
         std::wstring label, path;
         bool loaded = false;
         bool loading = false;  // a worker is reading it
-        bool device = false;   // a portable device: no children, opens in Explorer
+        bool device = false;     // a portable device's own row; its kids are its storages
+        bool on_device = false;  // the device or a storage on it: never read from disk
+        std::wstring explorer;   // a device's: what Explorer opens
         // What a probe found under it before it was opened: 0 not probed, 1 nothing, 2 hidden folders only,
         // 3 a folder that shows.
         uint8_t sub = 0;

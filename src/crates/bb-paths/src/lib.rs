@@ -2,11 +2,13 @@
 //! No dependencies beyond the standard library and `windows-sys`.
 //! Spec: src/BertBrowser.Core/Paths/*.cs, src/BertBrowser.App/Interop/NaturalSort.cs.
 
+mod device;
 mod key;
 mod natural;
 mod text;
 mod unique;
 
+pub use device::{DEVICE_PREFIX, device_root_len, is_device_path};
 pub use key::{
     PathError, PathKey, fold_upper, fold_upper_char, fold_upper_cmp, parent_key, root_len,
 };

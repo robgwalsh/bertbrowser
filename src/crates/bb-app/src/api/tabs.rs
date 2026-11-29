@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 
 use crate::app::{App, Inner, lock};
 use crate::browse::rows::Listing;
-use crate::browse::tabs::{Crumb, SelectOp, breadcrumb, parent_path, tab_title};
+use crate::browse::tabs::{Crumb, SelectOp, parent_path};
 use crate::commands::CommandOutcome;
 use crate::ids::{AppError, AppResult, OpId, PaneId, TabId};
 
@@ -193,7 +193,7 @@ impl App {
             id: t.id,
             pane: t.pane,
             path: t.path.clone(),
-            title: tab_title(&t.path),
+            title: self.inner.title_of(&t.path),
             can_back: !t.back.is_empty(),
             can_forward: !t.forward.is_empty(),
             can_up: !t.path.is_empty() && parent_path(&t.path).is_some(),
@@ -232,7 +232,7 @@ impl App {
 
     pub fn breadcrumb(&self, tab: TabId) -> AppResult<Vec<Crumb>> {
         let cell = self.inner.tab(tab)?;
-        Ok(breadcrumb(&lock(&cell).path))
+        Ok(self.inner.crumbs_of(&lock(&cell).path))
     }
 
     /// The tab's current snapshot. Hold it as long as you paint from it.
@@ -505,7 +505,7 @@ impl Inner {
                     "id": t.id.0,
                     "pane": t.pane.0,
                     "path": t.path,
-                    "title": tab_title(&t.path),
+                    "title": self.title_of(&t.path),
                     "canBack": !t.back.is_empty(),
                     "canForward": !t.forward.is_empty(),
                     "canUp": !t.path.is_empty() && parent_path(&t.path).is_some(),

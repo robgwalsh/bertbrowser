@@ -65,6 +65,8 @@ pub enum Model {
     /// keep the answer in the `bertcutPath` setting and run the command again. A request, not a
     /// state - a host with nobody to ask does nothing, and the status line has already said why.
     LocateBertCut = 26,
+    /// A phone's thumbnail landed in the cache: ask `devices.thumb` again for the rows still waiting.
+    DeviceThumbs = 27,
 }
 
 #[derive(Clone, Debug, PartialEq)]

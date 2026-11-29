@@ -219,29 +219,46 @@ void FolderTreeProvider::start(Result job, std::vector<std::wstring> paths) cons
     }).detach();
 }
 
-bool FolderTreeProvider::set_devices(const std::vector<std::pair<std::wstring, std::wstring>>& devices) {
+bool FolderTreeProvider::set_devices(const std::vector<DeviceRow>& devices) {
     load(0);
     std::vector<uint64_t>& kids = nodes_[0].kids;
-    std::vector<std::pair<std::wstring, std::wstring>> had;
+    std::vector<DeviceRow> had;
     for (const uint64_t k : kids) {
-        if (nodes_[k].device) had.push_back({nodes_[k].label, nodes_[k].path});
+        const Node& n = nodes_[k];
+        if (!n.device) continue;
+        DeviceRow row{n.label, n.path, n.explorer, {}};
+        for (const uint64_t s : n.kids) row.storages.push_back({nodes_[s].label, nodes_[s].path});
+        had.push_back(std::move(row));
     }
     if (had == devices) return false;
     for (auto k = kids.begin(); k != kids.end();) {
         if (nodes_[*k].device) {
+            for (const uint64_t s : nodes_[*k].kids) nodes_.erase(s);
             nodes_.erase(*k);
             k = kids.erase(k);
         } else {
             ++k;
         }
     }
-    for (const auto& [name, path] : devices) {
+    for (const DeviceRow& row : devices) {
         Node d;
-        d.label = name;
-        d.path = path;
+        d.label = row.name;
+        d.path = row.path;
+        d.explorer = row.explorer;
         d.device = true;
+        d.on_device = true;
         d.loaded = true;
-        kids.push_back(add(std::move(d)));
+        const uint64_t id = add(std::move(d));
+        for (const auto& [name, path] : row.storages) {
+            Node s;
+            s.label = name;
+            s.path = path;
+            s.on_device = true;
+            s.loaded = true;  // its folders are the list's to show
+            nodes_[id].kids.push_back(add(std::move(s)));
+        }
+        nodes_[id].shown = nodes_[id].kids;
+        kids.push_back(id);
     }
     nodes_[0].shown = kids;
     return true;
@@ -250,6 +267,16 @@ bool FolderTreeProvider::set_devices(const std::vector<std::pair<std::wstring, s
 bool FolderTreeProvider::is_device(uint64_t node) const {
     const auto it = nodes_.find(node);
     return it != nodes_.end() && it->second.device;
+}
+
+bool FolderTreeProvider::on_device(uint64_t node) const {
+    const auto it = nodes_.find(node);
+    return it != nodes_.end() && it->second.on_device;
+}
+
+std::wstring FolderTreeProvider::explorer_path(uint64_t node) const {
+    const auto it = nodes_.find(node);
+    return it == nodes_.end() ? std::wstring() : it->second.explorer;
 }
 
 size_t FolderTreeProvider::pending() const {
@@ -307,7 +334,7 @@ void FolderTreeProvider::fill_sizes(const std::vector<uint64_t>& ids) const {
 void FolderTreeProvider::refresh_sizes() {
     std::vector<uint64_t> folders;
     for (auto& [id, n] : nodes_) {
-        if (id == 0) continue;
+        if (id == 0 || n.on_device) continue;  // no size is ever known for a device's folder
         if (n.path.size() == 3) {
             // A drive: its used space, read again.
             const DriveProbe probe = probe_drive(n.path);
@@ -334,7 +361,8 @@ std::wstring FolderTreeProvider::detail(uint64_t node) const {
 
 bool FolderTreeProvider::reload(uint64_t node) {
     auto it = nodes_.find(node);
-    if (it == nodes_.end() || !it->second.loaded) return false;
+    // A device's rows change only through `set_devices`: reading its path from disk would find nothing.
+    if (it == nodes_.end() || !it->second.loaded || it->second.on_device) return false;
     // What the node had, by path, so a folder still there keeps its id.
     std::unordered_map<std::wstring, uint64_t> had;
     for (const uint64_t kid : it->second.kids) {
@@ -395,7 +423,8 @@ ui::ThumbPtr FolderTreeProvider::icon(uint64_t node, uint32_t px) const {
     if (!icons_ || it == nodes_.end()) return nullptr;
     const Node& n = it->second;
     // A drive's path is its root ("C:\"); everything under it is a folder. A device has no file to ask about.
-    if (n.device) return icons_->stock(SIID_DESKTOPPC, px);
+    if (n.device) return icons_->stock(SIID_DEVICECELLPHONE, px);
+    if (n.on_device) return icons_->stock(SIID_DRIVEFIXED, px);
     if (n.path.size() == 3) return icons_->drive(n.path, px);
     return icons_->file(n.path, true, n.attributes, px);
 }
@@ -412,6 +441,26 @@ std::wstring FolderTreeProvider::path_of(uint64_t node) const {
 
 std::vector<uint64_t> FolderTreeProvider::chain_to(const std::wstring& path) const {
     std::vector<uint64_t> chain;
+    // On a device: its row, then the storage the path is in. Nothing deeper is in the tree.
+    if (path.rfind(L"::", 0) == 0) {
+        load(0);
+        auto under = [&](const std::wstring& root) {
+            return path.size() >= root.size() && _wcsnicmp(path.c_str(), root.c_str(), root.size()) == 0 &&
+                   (path.size() == root.size() || path[root.size()] == L'\\');
+        };
+        for (const uint64_t d : nodes_[0].kids) {
+            if (!nodes_[d].device || !under(nodes_[d].path)) continue;
+            chain.push_back(d);
+            for (const uint64_t s : nodes_[d].kids) {
+                if (under(nodes_[s].path)) {
+                    chain.push_back(s);
+                    break;
+                }
+            }
+            break;
+        }
+        return chain;
+    }
     if (path.size() < 2 || path[1] != L':') return chain;
     // Each level is read in place: the reveal needs the rows now. Their sub-folders are probed on a worker.
     struct InPlace {

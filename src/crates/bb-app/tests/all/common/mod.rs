@@ -25,6 +25,14 @@ impl Fixture {
     }
 
     pub fn with(configure: impl FnOnce(&mut AppConfig)) -> Fixture {
+        Fixture::with_seams(configure, |_| {})
+    }
+
+    /// As `with`, swapping seams before the app is built over them (a phone the test holds on to).
+    pub fn with_seams(
+        configure: impl FnOnce(&mut AppConfig),
+        adjust: impl FnOnce(&mut bb_app::Seams),
+    ) -> Fixture {
         let root = unique_temp_path("bb-app-tree", "");
         let data = unique_temp_path("bb-app-data", "");
         let staging = unique_temp_path("bb-app-staging", "");
@@ -35,7 +43,7 @@ impl Fixture {
         config.watch_debounce_ms = 40;
         config.delete_staging_root = Some(staging.to_string_lossy().into_owned());
         configure(&mut config);
-        let app = App::new(config).expect("app");
+        let app = App::with_seams(config, adjust).expect("app");
         let probes = app.probes().expect("harness probes");
         let events = Arc::new(Mutex::new(Vec::new()));
         {

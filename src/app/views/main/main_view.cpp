@@ -2,6 +2,8 @@
 #include "views/tools/tool_state.h"
 #include "views/main/main_view.h"
 
+#include <dbt.h>
+
 #include "gfx/icons.gen.h"
 #include "views/main/folder_tree.h"
 #include "views/panes/media_pane.h"
@@ -460,10 +462,6 @@ void MainView::wire_tree_events() {
     tree_->on_middle = [this](uint64_t id) {
         const std::wstring path = tree_provider_->path_of(id);
         if (path.empty()) return;
-        if (tree_provider_->is_device(id)) {
-            open_device(path);
-            return;
-        }
         BbApp* app = core_.app();
         BbOwnedStr o{};
         const bool panel = bb_settings_get(app, core::s(L"drivesOpenTarget"), &o) == BB_OK && core::take(o).find(L"NewPanel") != std::wstring::npos;
@@ -475,19 +473,25 @@ void MainView::wire_tree_events() {
             bb_pane_split(app, 0, BB_VERTICAL, core::s(path), &pane);
         }
     };
-    // No menu on a device: there is no path behind it for any entry to act on. Spec: MainWindow.FolderTree_ContextMenu.
+    // A device's row offers the way out to Explorer, for whatever this app does not do on one; a storage has
+    // no menu, since the folder menu's entries act on a disk path. Spec: MainWindow.FolderTree_ContextMenu.
     tree_->on_context = [this](uint64_t id, Point at) {
         if (dialog_up()) return;
         const std::wstring path = tree_provider_->path_of(id);
-        if (!path.empty() && !tree_provider_->is_device(id)) open_tree_menu(path, at);
+        if (tree_provider_->is_device(id)) {
+            ui::MenuItems items;
+            ui::MenuItem open;
+            open.text = L"Open in &Explorer";
+            open.on_invoke = [this, explorer = tree_provider_->explorer_path(id)] { open_device(explorer); };
+            items.push_back(std::move(open));
+            show_context_menu(std::move(items), at);
+            return;
+        }
+        if (!path.empty() && !tree_provider_->on_device(id)) open_tree_menu(path, at);
     };
-    // A device is no path to browse: a double-click (or a middle-click) opens it in Explorer, and selecting it
-    // navigates nowhere. Spec: MainWindow.FolderTree_DoubleClick, ShellViewModel.MiddleClickDriveOrDevice.
-    tree_->on_activate = [this](uint64_t id) {
-        if (tree_provider_->is_device(id)) open_device(tree_provider_->path_of(id));
-    };
+    // A device and its storages are folders like any other: selecting one browses it.
     tree_->on_select = [this](uint64_t id) {
-        if (revealing_ || !active_tab_ || tree_provider_->is_device(id)) return;
+        if (revealing_ || !active_tab_) return;
         const std::wstring path = tree_provider_->path_of(id);
         if (!path.empty()) {
             try {
@@ -513,6 +517,10 @@ void MainView::setup_overlays() {
     };
     window_.on_timer = [this](UINT_PTR id) {
         if (id == kChangesTimer) refresh_changes(false);
+        if (id == kDevicesTimer) {
+            KillTimer(window_.hwnd(), kDevicesTimer);
+            sync_devices(true);
+        }
     };
     // Tab stays inside whatever lies over the folders: a dialog card, else the Settings page.
     window_.root().tab_scope = [this]() -> Widget* {
@@ -565,6 +573,16 @@ void MainView::wire_window(std::unique_ptr<Panel> outer) {
     bb_app_set_event_sink(core_.app(), &MainView::sink, this);
     // After the sink, so the event that says the read landed cannot arrive before anyone listens.
     sync_devices(false);  // starts reading the portable devices; their rows join the drives when it lands
+    // Phones and cameras arriving and leaving: Windows Portable Devices' interface class.
+    {
+        static const GUID kWpdInterface = {0x6ac27878, 0xa6fa, 0x4155, {0xba, 0x85, 0xf9, 0x8f, 0x49, 0x1d, 0x4f, 0x33}};
+        DEV_BROADCAST_DEVICEINTERFACE_W filter{};
+        filter.dbcc_size = sizeof(filter);
+        filter.dbcc_devicetype = DBT_DEVTYP_DEVICEINTERFACE;
+        filter.dbcc_classguid = kWpdInterface;
+        device_notify_ = RegisterDeviceNotificationW(window_.hwnd(), &filter, DEVICE_NOTIFY_WINDOW_HANDLE);
+    }
+    window_.on_devices_changed = [this] { SetTimer(window_.hwnd(), kDevicesTimer, 600, nullptr); };
     sync_wheel_speed();
     sync_icon_size();
 }
@@ -572,6 +590,9 @@ void MainView::wire_window(std::unique_ptr<Panel> outer) {
 MainView::~MainView() {
     // The tool windows' trees call into the core as they go, so they close while it is still alive.
     KillTimer(window_.hwnd(), kChangesTimer);
+    KillTimer(window_.hwnd(), kDevicesTimer);
+    window_.on_devices_changed = nullptr;
+    if (device_notify_) UnregisterDeviceNotification(device_notify_);
     window_.on_timer = nullptr;
     tools_.clear();
     RemoveClipboardFormatListener(window_.hwnd());
@@ -859,16 +880,23 @@ void MainView::set_thumbnail_source(ThumbSource s) {
     for (auto& kv : by_tab_) kv.second->set_thumbnail_source(s);
 }
 
-// The portable devices under "This PC", read off the UI thread the first time they are asked for (and again on
-// `refresh`). Spec: FolderTreeViewModel (LoadDevicesAsync).
-void MainView::sync_devices(bool refresh) {
+// The phones and cameras, read off the UI thread the first time they are asked for, and again when Windows says
+// one arrived or left (`changed`: the tabs showing a device reload too). Spec: FolderTreeViewModel (LoadDevicesAsync).
+void MainView::sync_devices(bool changed) {
     if (!tree_provider_) return;
-    const json::Value m = try_tool_call(*this, "devices.list", refresh ? "{\"refresh\":true}" : "{}");
-    devices_pending_ = !m["loaded"].boolean();  // the core is reading them; Model::Devices says when it is done
+    const json::Value m = try_tool_call(*this, "devices.list", changed ? "{\"changed\":true}" : "{}");
+    // The core is reading them; Model::Devices says when it is done (and a change is always a fresh read).
+    devices_pending_ = changed || !m["loaded"].boolean();
     if (devices_pending_) return;
-    std::vector<std::pair<std::wstring, std::wstring>> devices;
+    std::vector<FolderTreeProvider::DeviceRow> devices;
     for (size_t i = 0; i < m["devices"].size(); ++i) {
-        devices.push_back({core::wide(m["devices"][i]["name"].str()), core::wide(m["devices"][i]["path"].str())});
+        const json::Value& d = m["devices"][i];
+        FolderTreeProvider::DeviceRow row{core::wide(d["name"].str()), core::wide(d["path"].str()),
+                                          core::wide(d["explorer"].str()), {}};
+        for (size_t s = 0; s < d["storages"].size(); ++s) {
+            row.storages.push_back({core::wide(d["storages"][s]["name"].str()), core::wide(d["storages"][s]["path"].str())});
+        }
+        devices.push_back(std::move(row));
     }
     if (tree_provider_->set_devices(devices) && tree_) tree_->refresh();
 }

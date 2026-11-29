@@ -171,6 +171,13 @@ impl SearchService {
                 SearchResultSource::Index,
             )));
         }
+        // A phone's folders are not in the index, and a `::mtp\` key must never reach it.
+        if bb_paths::is_device_path(root_path) {
+            return Ok(Some(SearchOutcome::refused(
+                "Searching a phone or camera is not supported. Copy its files to this PC to search them.",
+                SearchResultSource::Index,
+            )));
+        }
 
         let show_hidden = Self::show_hidden(query, include_hidden);
         let root_key = PathKey::canonicalize(root_path)?;
@@ -274,6 +281,12 @@ impl SearchService {
         if ArchivePath::parse(root_path, is_file).is_some() {
             return Ok(SearchOutcome::refused(
                 "Listing an archive's contents flat is done from the container itself.",
+                SearchResultSource::LiveScan,
+            ));
+        }
+        if bb_paths::is_device_path(root_path) {
+            return Ok(SearchOutcome::refused(
+                "A flat view of a phone or camera is not supported.",
                 SearchResultSource::LiveScan,
             ));
         }

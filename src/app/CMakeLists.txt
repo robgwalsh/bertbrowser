@@ -90,9 +90,19 @@ target_link_libraries(BertBrowser PRIVATE bbviews bbcore delayimp)
 # load, and delaying them only moved the time from before main to after it (measured: no change to the rows on
 # screen). Media Foundation is absent on the N editions of Windows; media_player.cpp checks for it, since a
 # delay-loaded DLL that is missing raises an exception at its first call.
+# Never a DLL that both the C++ (SDK import libraries: "PROPSYS.dll") and Rust (raw-dylib: "propsys.dll") import
+# something from that the other does not: link.exe gives the two spellings one descriptor, wires the second's stubs to
+# it, and the first call through one crashed (Properties on a file, for propsys). Hence no propsys, shlwapi or
+# oleaut32 - loading them up front measured ~1 ms before main and nothing by the first listing (oleaut32 comes with
+# dcomp anyway). psapi and bcrypt are Rust's alone today. delay_import_check fails the build if it happens again.
 target_link_options(BertBrowser PRIVATE
-  /DELAYLOAD:MFPlat.dll /DELAYLOAD:PROPSYS.dll /DELAYLOAD:WS2_32.dll /DELAYLOAD:psapi.dll /DELAYLOAD:bcrypt.dll
-  /DELAYLOAD:shlwapi.dll /DELAYLOAD:oleaut32.dll)
+  /DELAYLOAD:MFPlat.dll /DELAYLOAD:WS2_32.dll /DELAYLOAD:psapi.dll /DELAYLOAD:bcrypt.dll)
+add_executable(delay_import_check app/delay_import_check.cpp)
+add_dependencies(BertBrowser delay_import_check)
+add_custom_command(TARGET BertBrowser POST_BUILD
+  COMMAND delay_import_check "$<TARGET_FILE:BertBrowser>"
+  COMMENT "checking BertBrowser.exe's delay-load imports"
+  VERBATIM)
 
 # The elevated helpers sit beside the app and are found there and nowhere else: what they are
 # started to do is the one thing that gets an administrator token.

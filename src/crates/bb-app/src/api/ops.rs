@@ -339,16 +339,34 @@ impl Inner {
     }
 
     fn drop_has_work(&self, sources: &[String], destination: &str, verb: TransferVerb) -> bool {
-        TransferPlanner::default()
+        self.transfer_planner(sources, destination)
             .plan(sources, destination, verb)
             .has_work()
+    }
+
+    /// The ordinary planner, asking the device about a `::mtp\` path when either side has one.
+    pub(crate) fn transfer_planner(
+        &self,
+        sources: &[String],
+        destination: &str,
+    ) -> TransferPlanner {
+        if crate::ops::device_involved(sources, destination) {
+            TransferPlanner::new(Box::new(bb_devices::DeviceTransferProbe::new(
+                self.devices.clone(),
+            )))
+        } else {
+            TransferPlanner::default()
+        }
     }
 
     fn right_drop_json(&self, sources: &[String], destination: &str) -> Value {
         let archive_dest = crate::ops::arch::archive_of(destination).is_some()
             || (std::path::Path::new(destination).is_file()
                 && ArchiveFormats::is_archive_name(file_name(destination)));
-        let virtual_sources = sources.iter().any(|s| ArchivePath::looks_virtual(s));
+        let on_device = crate::ops::device_involved(sources, destination);
+        // A phone's file is no path an archive can be fed from, and no path a shortcut can hold.
+        let virtual_sources =
+            sources.iter().any(|s| ArchivePath::looks_virtual(s)) || (archive_dest && on_device);
         let (move_work, copy_work) = if archive_dest {
             (false, !virtual_sources)
         } else if virtual_sources {
@@ -361,7 +379,7 @@ impl Inner {
         };
         let entries = RightDropMenuRules::build(RightDropContext {
             destination_is_archive: archive_dest,
-            sources_are_virtual: virtual_sources,
+            sources_are_virtual: virtual_sources || on_device,
             move_has_work: move_work,
             copy_has_work: copy_work,
             item_count: sources.len(),
@@ -389,6 +407,35 @@ impl Inner {
         rule: Option<RenameRule>,
         simple: &str,
     ) -> Value {
+        // On a phone: one item, a plain new name, checked against what the folder's listing holds.
+        if paths.iter().any(|p| bb_paths::is_device_path(p)) {
+            let name = |p: &String| bb_paths::file_name(p).to_string();
+            let new_name = simple.trim().to_string();
+            let problem = if paths.len() != 1 || rule.is_some() {
+                Some("On a phone or camera, rename one item at a time, by name.".to_string())
+            } else if let Some(p) = crate::ops::device::name_problem(&new_name) {
+                Some(p)
+            } else {
+                let taken = bb_devices::DevicePath::parse(&paths[0])
+                    .and_then(|d| d.parent().map(|parent| parent.join(&new_name)))
+                    .and_then(|target| self.devices.cached(&target));
+                (taken.is_some() && !new_name.eq_ignore_ascii_case(&name(&paths[0])))
+                    .then(|| format!("'{new_name}' is already there."))
+            };
+            let unchanged = paths.first().is_some_and(|p| name(p) == new_name);
+            let ok = problem.is_none() && !unchanged;
+            return json!({
+                "suggestion": paths.first().map(name).unwrap_or_default(),
+                "rows": paths.iter().map(|p| json!({
+                    "name": name(p), "newName": if ok { new_name.clone() } else { String::new() },
+                    "problem": problem, "unchanged": unchanged,
+                })).collect::<Vec<_>>(),
+                "problem": problem,
+                "hint": null,
+                "hasWork": ok,
+                "work": usize::from(ok),
+            });
+        }
         let mut sources: Vec<RenameSource> = paths
             .iter()
             .map(|p| {

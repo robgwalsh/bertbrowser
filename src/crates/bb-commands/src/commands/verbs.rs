@@ -83,6 +83,8 @@ pub struct FileVerbSnapshot<'a> {
     /// How many of those are files rather than folders.
     pub files: usize,
     pub in_archive: bool,
+    /// The tab is showing a folder on a phone or camera (`::mtp\...`).
+    pub in_device: bool,
     pub is_search_result: bool,
     /// The tab is showing somewhere with a path, not This PC.
     pub has_folder: bool,
@@ -110,6 +112,7 @@ impl<'a> FileVerbSnapshot<'a> {
             count,
             files,
             in_archive,
+            in_device: false,
             is_search_result,
             has_folder,
             comparing: false,
@@ -168,11 +171,56 @@ impl FileVerbState {
 
 const NOTHING_SELECTED: &str = "Nothing is selected.";
 const INSIDE_ARCHIVE: &str = "Not available inside an archive.";
+const ON_DEVICE: &str = "Not available on a phone or camera.";
 
 pub struct FileVerbRules;
 
 impl FileVerbRules {
+    /// The verbs that work on a phone or camera. Everything else reads or writes by a disk path, which
+    /// an object on a device does not have, and is off there with [`ON_DEVICE`].
+    pub fn works_on_device(verb: FileVerb) -> bool {
+        matches!(
+            verb,
+            FileVerb::Open
+                | FileVerb::OpenInNewTab
+                | FileVerb::OpenInNewPane
+                | FileVerb::CopyName
+                | FileVerb::Cut
+                | FileVerb::Copy
+                | FileVerb::Paste
+                | FileVerb::Rename
+                | FileVerb::Delete
+                | FileVerb::DeletePermanently
+                | FileVerb::New
+        )
+    }
+
     pub fn for_verb(verb: FileVerb, s: &FileVerbSnapshot<'_>) -> FileVerbState {
+        if s.in_device {
+            // Its header and visibility as anywhere else; only whether it can run differs.
+            let elsewhere = Self::for_verb(
+                verb,
+                &FileVerbSnapshot {
+                    in_device: false,
+                    ..*s
+                },
+            );
+            if verb == FileVerb::Rename && s.count > 1 {
+                return FileVerbState::off(
+                    elsewhere.header,
+                    "On a phone or camera, rename one item at a time.",
+                );
+            }
+            return if Self::works_on_device(verb) || !elsewhere.visible {
+                elsewhere
+            } else {
+                FileVerbState::off(elsewhere.header, ON_DEVICE)
+            };
+        }
+        Self::for_verb_on_disk(verb, s)
+    }
+
+    fn for_verb_on_disk(verb: FileVerb, s: &FileVerbSnapshot<'_>) -> FileVerbState {
         // Inside an archive nothing has a path an executor can act on, so everything that writes to
         // disk by path is off.
         match verb {

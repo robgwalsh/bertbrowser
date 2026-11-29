@@ -182,6 +182,8 @@ pub(crate) struct Ctx {
     has_tab: bool,
     path: String,
     in_archive: bool,
+    /// The tab is showing a folder on a phone or camera.
+    in_device: bool,
     archive_locked: bool,
     is_flattened: bool,
     is_flat_browse: bool,
@@ -245,6 +247,10 @@ struct OtherPane {
 impl Ctx {
     pub(crate) fn in_archive_now(&self) -> bool {
         self.in_archive
+    }
+
+    pub(crate) fn in_device_now(&self) -> bool {
+        self.in_device
     }
 
     pub(crate) fn is_settings_open(&self) -> bool {
@@ -323,6 +329,7 @@ impl Inner {
             has_tab: cell.is_some(),
             path: String::new(),
             in_archive: false,
+            in_device: false,
             archive_locked: false,
             is_flattened: false,
             is_flat_browse: false,
@@ -445,6 +452,7 @@ impl Inner {
             let t = lock(cell);
             ctx.path = t.path.clone();
             ctx.in_archive = ArchivePathCheck::in_archive(&t.path);
+            ctx.in_device = bb_paths::is_device_path(&t.path);
             ctx.archive_locked = t.archive_locked;
             ctx.is_flattened = t.is_flattened;
             ctx.is_flat_browse = t.is_flat_browse;
@@ -604,6 +612,7 @@ impl Inner {
             ctx.is_flattened && !ctx.is_flat_browse,
             !ctx.path.is_empty(),
         );
+        s.in_device = ctx.in_device;
         s.comparing = ctx.comparing;
         s.single_is_archive = ctx.single_is_archive;
         s.single_is_video = ctx.single_is_video;
@@ -895,6 +904,7 @@ fn file_verb_of(id: &str) -> Option<FileVerb> {
 
 fn caption_in(ctx: &Ctx, id: &str) -> Option<String> {
     let snapshot = FileVerbSnapshot {
+        in_device: ctx.in_device,
         comparing: ctx.comparing,
         all_bookmarked: ctx.all_bookmarked,
         single_is_archive: ctx.single_is_archive,

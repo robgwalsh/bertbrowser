@@ -72,10 +72,11 @@ assert-path Pictures
 hidden off
 settle 500
 
-# A phone under "This PC" is listed after the drives; its contents are no path, so a double-click asks Explorer
-# for it (refused and counted here) and the list stays where it was.
+# A phone is listed after the drives (the run's is held in memory) and browses like a folder: a click shows its
+# storage. Nothing is launched; Explorer is only on the device row's context menu now.
 tree-device Pixel 8
-assert-launches 1
-assert-path Pictures
+assert-launches 0
+assert-row "Internal shared storage"
+assert-count 1
 
 state

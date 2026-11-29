@@ -77,6 +77,9 @@ impl SavedSearchRules {
             if ArchivePath::parse(path, is_archive_file).is_some() {
                 return Some("A folder inside an archive can't be pinned.".into());
             }
+            if bb_paths::is_device_path(path) {
+                return Some("A folder on a phone or camera can't be pinned.".into());
+            }
         } else if scope_path.is_some() {
             return Some("Only a pinned search has a folder.".into());
         }

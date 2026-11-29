@@ -36,8 +36,9 @@ pub(crate) struct ToolsState {
     pub(crate) duplicates: Mutex<crate::tools::duplicates::DuplicatesSession>,
     /// Disk usage's folder, read off the UI thread.
     pub(crate) disk: Mutex<crate::tools::disk::DiskLoad>,
-    /// The portable devices, once read: None until the first read lands.
-    pub(crate) devices: Mutex<Option<Vec<crate::seams::PortableDevice>>>,
+    /// The connected devices and their storages, as `devices.list` answers: None until the first read
+    /// lands.
+    pub(crate) devices: Mutex<Option<Vec<Value>>>,
     devices_reading: std::sync::atomic::AtomicBool,
     /// The rename box's tag reads, by path and modified time: a template is re-planned on every key,
     /// and the tags do not change under it. Spec: RenameDialog (reads tags once).
@@ -115,6 +116,10 @@ verb_enum! {
         DiskusageState = "diskusage.state",
         DevicesList = "devices.list",
         DevicesOpen = "devices.open",
+        DevicesThumb = "devices.thumb",
+        DevicesThumbCancel = "devices.thumb-cancel",
+        DevicesThumbsSize = "devices.thumbs-size",
+        DevicesThumbsClear = "devices.thumbs-clear",
         TreemapLayout = "treemap.layout",
         ChangesOpen = "changes.open",
         ChangesSet = "changes.set",
@@ -190,6 +195,17 @@ impl App {
             ToolVerb::DiskusageState => inner.disk_usage_state(),
             ToolVerb::DevicesList => self.tool_devices_list(&args),
             ToolVerb::DevicesOpen => self.tool_devices_open(&args)?,
+            // `{path}`: a phone picture's thumbnail, `{state: ready|pending|none, file?}`.
+            ToolVerb::DevicesThumb => self.inner.device_thumb(need(&args, "path")?),
+            ToolVerb::DevicesThumbCancel => {
+                self.inner.device_thumb_cancel(need(&args, "path")?);
+                json!({})
+            }
+            ToolVerb::DevicesThumbsSize => self.inner.device_thumbs_size(),
+            ToolVerb::DevicesThumbsClear => {
+                self.inner.device_thumbs_clear();
+                self.inner.device_thumbs_size()
+            }
             ToolVerb::TreemapLayout => Self::tool_treemap_layout(&args),
             ToolVerb::ChangesOpen => self.tool_changes_open(&args)?,
             ToolVerb::ChangesSet => with_changes(self, |s| s.set(&args))?,
@@ -273,8 +289,10 @@ impl App {
                 t.is_global_search(),
             )
         };
-        let pinnable = (!path.is_empty() && !crate::commands::ArchivePathCheck::in_archive(&path))
-            .then_some(path);
+        let pinnable = (!path.is_empty()
+            && !bb_paths::is_device_path(&path)
+            && !crate::commands::ArchivePathCheck::in_archive(&path))
+        .then_some(path);
         Ok(json!({
             "name": bb_core::rules::SavedSearchRules::default_name(&query),
             "query": query,
@@ -298,8 +316,10 @@ impl App {
             .and_then(|t| inner.tab(t).ok())
             .map(|c| lock(&c).path.clone())
             .unwrap_or_default();
-        let pinnable = (!here.is_empty() && !crate::commands::ArchivePathCheck::in_archive(&here))
-            .then_some(here);
+        let pinnable = (!here.is_empty()
+            && !bb_paths::is_device_path(&here)
+            && !crate::commands::ArchivePathCheck::in_archive(&here))
+        .then_some(here);
         Ok(json!({
             "name": saved.name,
             "query": saved.query,
@@ -514,12 +534,16 @@ impl App {
 
     // ---- portable devices ----
 
-    /// `{loaded, devices:[{name, path}]}`; the first ask starts the read (off this thread, it can
-    /// take seconds) and `Model::Devices` says when it lands. `{refresh:true}` reads again.
+    /// `{loaded, devices:[{name, key, path, explorer, storages:[{name, path}], locked}]}`: `path` is
+    /// the device's own folder, `explorer` what Explorer is handed. The first ask starts the read (off
+    /// this thread, it can take seconds) and `Model::Devices` says when it lands. `{refresh:true}`
+    /// reads again, and with `{changed:true}` (a device arrived or left) the tabs showing a device
+    /// reload too.
     fn tool_devices_list(&self, args: &Value) -> Value {
         let inner = &self.inner;
         let state = &inner.extra.tools;
-        let refresh = args["refresh"].as_bool().unwrap_or(false);
+        let changed = args["changed"].as_bool().unwrap_or(false);
+        let refresh = changed || args["refresh"].as_bool().unwrap_or(false);
         let have = lock(&state.devices).clone();
         if (have.is_none() || refresh)
             && !state
@@ -527,8 +551,11 @@ impl App {
                 .swap(true, std::sync::atomic::Ordering::SeqCst)
         {
             // Not "loading": the read can take seconds, and the folders are not waiting on it.
-            inner.schedule_quiet(|inner| {
-                let found = inner.seams.devices.list();
+            inner.schedule_quiet(move |inner| {
+                let found = inner.read_devices();
+                if changed {
+                    inner.devices_changed();
+                }
                 *lock(&inner.extra.tools.devices) = Some(found);
                 inner
                     .extra
@@ -540,13 +567,11 @@ impl App {
         }
         json!({
             "loaded": have.is_some(),
-            "devices": have.unwrap_or_default().iter()
-                .map(|d| json!({ "name": d.name, "path": d.shell_path }))
-                .collect::<Vec<_>>(),
+            "devices": have.unwrap_or_default(),
         })
     }
 
-    /// `{path}`: Explorer on the device, through the one launcher. Spec: PortableDevices.OpenInExplorer.
+    /// `{path}`, the device's `explorer` path: Explorer on the device, through the one launcher. Spec: PortableDevices.OpenInExplorer.
     fn tool_devices_open(&self, args: &Value) -> AppResult<Value> {
         let path = need(args, "path")?;
         let windows = std::env::var("WINDIR").unwrap_or_else(|_| "C:\\Windows".into());

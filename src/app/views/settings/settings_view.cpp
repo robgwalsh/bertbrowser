@@ -1247,6 +1247,25 @@ void SettingsView::page_history(Widget& p) {
     std::wstring digits = std::to_wstring(recorded);
     for (int at = static_cast<int>(digits.size()) - 3; at > 0; at -= 3) digits.insert(static_cast<size_t>(at), L",");
     f::text(*r, recorded == 1 ? L"1 change recorded" : digits + L" changes recorded", tok::TextMuted, 13.0f)->name = "ChangeLogCount";
+
+    // A phone's thumbnails are pictures of its photos, kept on this PC: said here, and clearable.
+    f::gap(p, 16);
+    f::heading(p, L"Phones and cameras");
+    bool_row(p, L"Keep phone thumbnails on this PC", "keepDeviceThumbnails");
+    f::note(p, L"A phone's camera roll draws at once the second time. Off, they are kept only until BertBrowser closes.");
+    json::Value thumbs;
+    if (bb_tools(core_.app(), core::s(L"devices.thumbs-size"), core::s(L"{}"), &out) == BB_OK) thumbs = json::parse(core::utf8(core::take(out)));
+    auto* tr = f::row(p, 12);
+    auto* clear_thumbs = f::button(*tr, L"Clear phone thumbnails", [this] {
+        BbOwnedStr o{};
+        if (bb_tools(core_.app(), core::s(L"devices.thumbs-clear"), core::s(L"{}"), &o) == BB_OK) bb_str_free(o);
+        signature_.clear();
+        sync();
+    });
+    clear_thumbs->name = "ClearDeviceThumbnails";
+    clear_thumbs->set_enabled(thumbs["bytes"].i64() > 0);
+    f::text(*tr, thumbs["bytes"].i64() > 0 ? core::wide(thumbs["text"].str()) + L" kept" : L"None kept", tok::TextMuted, 13.0f)->name =
+        "DeviceThumbnailsSize";
 }
 
 void SettingsView::page_undo(Widget& p) {

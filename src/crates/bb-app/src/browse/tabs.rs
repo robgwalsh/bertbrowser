@@ -54,6 +54,10 @@ pub fn parent_path(path: &str) -> Option<String> {
     if trimmed.is_empty() || trimmed.len() == 2 && trimmed.ends_with(':') {
         return None;
     }
+    // A device is a root, as a drive is: `::mtp\<key>` has no parent.
+    if bb_paths::device_root_len(trimmed) == Some(trimmed.len()) {
+        return None;
+    }
     let cut = trimmed.rfind(['\\', '/'])?;
     let parent = &trimmed[..cut];
     if parent.len() == 2 && parent.ends_with(':') {
@@ -235,7 +239,10 @@ impl Inner {
                 .resolve(path)
                 .is_some_and(|a| std::path::Path::new(&a.archive_file).is_file())
         };
-        if !std::path::Path::new(path).is_dir() && !container() {
+        // A device path is taken on its form alone, like a container: the load reads the device (which
+        // may be slow to wake), and a folder no longer there is the banner's to say.
+        let device = || bb_devices::DevicePath::parse(path).is_some();
+        if !std::path::Path::new(path).is_dir() && !container() && !device() {
             self.set_status(tab, format!("Folder not found: {path}"));
             return Err(AppError::Invalid(format!("Folder not found: {path}")));
         }
@@ -418,6 +425,9 @@ impl Inner {
                 t.install(rows, false);
                 t.archive_locked = false;
                 t.status = format!("{count} item(s)");
+                if count == 0 {
+                    t.empty_message = self.device_empty_message(&path);
+                }
                 let version = t.version;
                 drop(t);
                 bb_shell::startup_trace::global()
@@ -517,6 +527,8 @@ impl Inner {
             .iter()
             .enumerate()
             .filter(|(_, r)| r.is_directory && r.size.is_none())
+            // A device folder has no row in `dir_size_cache`, and its path must never reach one.
+            .filter(|(_, r)| !bb_paths::is_device_path(&r.key))
             .map(|(i, _)| i)
             .collect();
         if dirs.is_empty() {
@@ -1505,6 +1517,11 @@ impl Inner {
         // A tab choosing a file for another program answers with it instead of opening it.
         if let Some(answered) = self.pick_activate(tab, &row.full_path(), &row.name) {
             return answered;
+        }
+        // A file on a phone has no path another program can open: a copy of it does.
+        if bb_paths::is_device_path(&row.key) {
+            self.open_device_file(tab, &row);
+            return Ok(());
         }
         // An archive opens as a folder when the setting says so and the container can be read (or only
         // needs its password). One that cannot be read goes to whatever owns the extension, rather than

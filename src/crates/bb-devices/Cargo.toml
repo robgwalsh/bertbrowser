@@ -1,0 +1,33 @@
+[package]
+name = "bb-devices"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+# Phones and cameras over MTP (Windows Portable Devices), browsed as folders. Tests live in tests/all
+# (one binary), never in src: see bb-core's Cargo.toml.
+test = false
+doctest = false
+
+[dependencies]
+bb-base = { path = "../bb-base" }
+bb-files = { path = "../bb-files" }
+bb-paths = { path = "../bb-paths" }
+# COM: IPortableDevice and friends, on apartment threads this crate owns.
+windows = { workspace = true, features = [
+    "Win32_Devices_PortableDevices",
+    "Win32_Foundation",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_Time",
+    "Win32_System_Variant",
+] }
+windows-core = "0.62"
+bb-workspace-hack = { version = "0.1", path = "../bb-workspace-hack" }
+
+[dev-dependencies]
+bb-file-fixtures = { path = "../bb-file-fixtures" }
+bb-fixtures = { path = "../bb-fixtures" }

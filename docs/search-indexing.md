@@ -543,8 +543,9 @@ the canonical path.
   `BertBrowser.Indexer.exe`, so it costs one UAC prompt rather than an elevated browser, and the
   helper outlives the app so that is **one prompt per sign-in**, not per launch — none at all with
   the sign-in task registered. Declining is survivable: everything falls back to the crawler.
-- **Fixed NTFS volumes only.** Network shares, exFAT/FAT32 removable media and MTP devices go
-  through the crawler (or, for MTP, are not searchable at all).
+- **Fixed NTFS volumes only.** Network shares and exFAT/FAT32 removable media go through the
+  crawler. A phone or camera over MTP is browsed (`bb-devices`) but never searched: its `::mtp\`
+  paths are refused before they could reach the index.
 - **Index size** is one row per file and directory on every fixed volume, in
   `%USERPROFILE%\.bertbrowser\bertbrowser.db`. Deleting that folder resets it; the next launch
   rebuilds.
