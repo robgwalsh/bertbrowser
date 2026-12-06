@@ -871,3 +871,13 @@ fn duplicate_candidates_a_sizeless_index_is_rows_with_no_lengths() {
     assert_eq!(0, empty.files_in_scope);
     assert_eq!(0, empty.sized_files_in_scope);
 }
+
+#[test]
+fn crawl_generations_never_repeat_within_a_millisecond() {
+    // A sweep deletes rows below its own generation: two crawls sharing one left vanished rows.
+    let gens: Vec<i64> = (0..1000)
+        .map(|_| FsIndexRepository::next_crawl_gen())
+        .collect();
+    assert!(gens.windows(2).all(|w| w[0] < w[1]), "{gens:?}");
+    assert!(gens[0] >= FileTime::now().to_unix_millis() - 60_000);
+}

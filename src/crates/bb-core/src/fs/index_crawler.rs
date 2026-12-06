@@ -65,7 +65,7 @@ impl IndexCrawler {
         let root_key = PathKey::canonicalize(root)?;
         let root_display = PathKey::normalize_display(root)?;
         let crawled_utc = FileTime::now();
-        let crawl_gen = FileTime::now().to_unix_millis();
+        let crawl_gen = FsIndexRepository::next_crawl_gen();
 
         let mut buffer: Vec<FsEntryRow> = Vec::with_capacity(CHUNK_SIZE);
         let mut total = 0usize;

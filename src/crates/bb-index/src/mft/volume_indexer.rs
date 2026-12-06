@@ -199,7 +199,7 @@ impl MftVolumeIndexer {
             return Ok(());
         }
         let crawled_utc = FileTime::now();
-        let crawl_gen = crawled_utc.to_unix_millis();
+        let crawl_gen = FsIndexRepository::next_crawl_gen();
 
         let mut progress = BuildProgress::new(on_progress);
         if !self.build_from_raw_mft(cancel, crawl_gen, &mut progress)? {
@@ -519,7 +519,7 @@ impl MftVolumeIndexer {
         let Some((new_display, new_key)) = self.try_resolve_path(rec) else {
             return;
         };
-        let crawl_gen = FileTime::now().to_unix_millis();
+        let crawl_gen = FsIndexRepository::next_crawl_gen();
         let frn = NtfsLayout::record_number(rec.file_reference_number);
         if let Some(old_path) = self.pending_renames.remove(&frn) {
             let old_key = fold_upper(&old_path);
@@ -561,7 +561,7 @@ impl MftVolumeIndexer {
         );
         // Attributes come from the record itself; only the timestamps and the length need disk.
         let (size, modified, created) = stat_best_effort(&display, rec.is_directory());
-        let crawl_gen = FileTime::now().to_unix_millis();
+        let crawl_gen = FsIndexRepository::next_crawl_gen();
         let _ = self.repository.upsert_entries(
             &[FsEntryRow {
                 path_key: key,

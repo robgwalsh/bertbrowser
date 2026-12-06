@@ -82,7 +82,7 @@ impl ChangeApplier {
     /// the batch: its root is marked stale instead, and the worst case is an entry that is wrong
     /// until the next re-crawl.
     pub fn apply(&self, changes: &[FsChange]) {
-        let crawl_gen = FileTime::now().to_unix_millis();
+        let crawl_gen = FsIndexRepository::next_crawl_gen();
         let mut upserts: Vec<FsEntryRow> = Vec::new();
 
         for change in changes {

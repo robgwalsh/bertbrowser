@@ -5,6 +5,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicI64, Ordering};
 
 use bb_paths::{PathKey, fold_upper, parent_key};
 use rusqlite::{Connection, ToSql, params};
@@ -83,9 +84,25 @@ pub struct FsIndexRepository {
     db: Arc<Db>,
 }
 
+/// The last generation `next_crawl_gen` handed out in this process.
+static LAST_CRAWL_GEN: AtomicI64 = AtomicI64::new(i64::MIN);
+
 impl FsIndexRepository {
     pub fn new(db: Arc<Db>) -> Self {
         FsIndexRepository { db }
+    }
+
+    /// A fresh `crawl_gen`: wall-clock milliseconds, but always above every one handed out before
+    /// in this process. A sweep deletes rows whose generation is *below* its own, so two crawls in
+    /// one millisecond sharing a generation would leave the first one's vanished rows in place.
+    pub fn next_crawl_gen() -> i64 {
+        let now = FileTime::now().to_unix_millis();
+        let previous = LAST_CRAWL_GEN
+            .try_update(Ordering::Relaxed, Ordering::Relaxed, |last| {
+                Some(now.max(last.saturating_add(1)))
+            })
+            .unwrap_or_else(|last| last);
+        now.max(previous.saturating_add(1))
     }
 
     /// Bulk-upserts one chunk of crawled entries in a single transaction.
