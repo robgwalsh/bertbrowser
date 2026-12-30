@@ -39,7 +39,7 @@ A [very fast and memory efficient](docs/performance.md) Windows file browser. Wr
 </table>
 <!-- showcase:end -->
 
-**[See everything it does](https://bertbrowser.smileysmazehunt.com)**
+**[See everything it does](https://bertbrowser.bertbuilds.com)**
 
 ## Install
 

@@ -8,5 +8,5 @@ workers_dev = false
 directory = "./dist"
 
 [[routes]]
-pattern = "bertbrowser.smileysmazehunt.com"
+pattern = "bertbrowser.bertbuilds.com"
 custom_domain = true

@@ -55,5 +55,5 @@ node tools\showcase\shoot-page.mjs $env:TEMP\page-look
 
 - Never run `BertBrowser.exe` for a picture. A verb the harness lacks is added to the harness.
 - Commit, push or deploy only when asked. `npm run deploy` in `site/` retakes everything and publishes to
-  `bertbrowser.smileysmazehunt.com`.
+  `bertbrowser.bertbuilds.com`.
 - The pictures are of the working tree, uncommitted changes included. Say so when there are any.
