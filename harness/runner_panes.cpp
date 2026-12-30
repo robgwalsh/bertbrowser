@@ -198,17 +198,13 @@ void Runner::settle_preview() {
     s_.settle();
 }
 
-bb::views::PreviewPane* Runner::preview_pane() {
-    views::TabView* tv = s_.view().active_view();
-    return tv ? tv->preview() : nullptr;
-}
+bb::views::PreviewPane* Runner::preview_pane() { return s_.view().side_pane()->preview(); }
 
 bb::views::MetadataPane* Runner::metadata_pane() {
     core::check(bb_tab_set_side_pane(s_.core().app(), tab(), 2), "side-pane");
     s_.settle();
-    views::TabView* tv = s_.view().active_view();
-    if (!tv) throw AssertionError("The metadata pane did not open.");
-    views::MetadataPane* pane = tv->ensure_metadata();
+    if (!s_.view().active_view()) throw AssertionError("The metadata pane did not open.");
+    views::MetadataPane* pane = s_.view().side_pane()->ensure_metadata();
     pane->set_active(true);
     pane->follow_selection(false);
     return pane;
@@ -327,16 +323,16 @@ void Runner::install_panes_sidepane() {
         const std::wstring what = lower(require(r, "side-pane"));
         if (what == L"cycle") {
             core::check(bb_command_run(s_.core().app(), core::s(L"view.side-pane")), "side-pane");
-        } else if (what == L"none" || what == L"preview" || what == L"metadata") {
-            core::check(bb_tab_set_side_pane(s_.core().app(), tab(), what == L"none" ? 0 : what == L"preview" ? 1 : 2), "side-pane");
+        } else if (what == L"none" || what == L"preview" || what == L"metadata" || what == L"both") {
+            core::check(bb_tab_set_side_pane(s_.core().app(), tab(), what == L"none" ? 0 : what == L"preview" ? 1 : what == L"metadata" ? 2 : 3), "side-pane");
         } else {
-            throw FormatError("side-pane wants none, preview, metadata or cycle.");
+            throw FormatError("side-pane wants none, preview, metadata, both or cycle.");
         }
         s_.settle(400);
     };
     verbs_[L"assert-side-pane"] = [this](const std::wstring& r) {
         const uint32_t pane = s_.core().tab_state(tab()).side_pane;
-        const std::wstring actual = pane == 1 ? L"preview" : pane == 2 ? L"metadata" : L"none";
+        const std::wstring actual = pane == 3 ? L"both" : pane == 1 ? L"preview" : pane == 2 ? L"metadata" : L"none";
         if (actual != lower(require(r, "assert-side-pane"))) {
             throw AssertionError("the side pane is " + to_utf8(actual) + ", expected " + to_utf8(r) + ".");
         }

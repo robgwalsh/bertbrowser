@@ -14,7 +14,7 @@ metadata-fixture
 write notes.txt 64
 refresh
 
-# --- three states, and the command that steps through them -----------------------------------------
+# --- two switches, and the command that steps through what they make -----------------------------------------
 
 assert-side-pane none
 side-pane cycle
@@ -23,12 +23,17 @@ side-pane cycle
 assert-side-pane metadata
 shot 00-nothing-selected
 side-pane cycle
+assert-side-pane both
+side-pane cycle
 assert-side-pane none
 
-# The keys: Ctrl+M for metadata as Ctrl+P is for the preview, each closing its own pane again.
+# The keys: Ctrl+M for metadata as Ctrl+P is for the preview, each closing its own pane again and leaving the
+# other alone.
 key Ctrl+M
 assert-side-pane metadata
 key Ctrl+P
+assert-side-pane both
+key Ctrl+M
 assert-side-pane preview
 key Ctrl+P
 assert-side-pane none
@@ -38,7 +43,7 @@ key Ctrl+M
 assert-side-pane none
 assert-tooltip SidePaneMetadata Ctrl+M
 
-# The two panes share a column: turning one on is turning the other off.
+# The two panes share a column; a script can still ask for one alone.
 side-pane metadata
 preview on
 assert-side-pane preview

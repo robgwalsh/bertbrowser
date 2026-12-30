@@ -139,6 +139,17 @@ std::unique_ptr<Panel> about(DialogContext& cx) {
     f::text(*words, L"Version " + core::w(bb_version()), tok::TextSecondary)->name = "AboutVersion";
     // Which update feed this copy follows. Spec: Views/AboutDialog.
     f::text(*words, bb_is_unstable() ? L"Unstable channel" : L"Stable channel", tok::TextSecondary)->name = "AboutChannel";
+    // Which build this is and where it came from: a release or unstable build from GitHub, a local build from a
+    // checkout, or a development build nothing installed. The last two say when they were built and where they run.
+    BbOwnedStr o{};
+    const json::Value v = bb_version_json(&o) == BB_OK ? json::parse(core::utf8(core::take(o))) : json::Value{};
+    if (!v["source"].str().empty()) f::text(*words, core::wide(v["source"].str()), tok::TextSecondary)->name = "AboutSource";
+    if (!v["built"].str().empty()) f::text(*words, L"Built " + core::wide(v["built"].str()), tok::TextSecondary)->name = "AboutBuilt";
+    if (!v["location"].str().empty()) {
+        auto* from = f::text(*words, L"Running from " + core::wide(v["location"].str()), tok::TextSecondary);
+        from->name = "AboutLocation";
+        from->wrap = true;
+    }
     f::note(*c.body, L"A file browser for Windows with a global search that reads the NTFS master file table and folder sizes that are measured once and remembered.");
     add_button(c, L"Close", cx.close, true);
     return std::move(c.root);

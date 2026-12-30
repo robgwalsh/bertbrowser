@@ -256,10 +256,10 @@ Setup **starts the app** when it finishes - there is no flag to stop it.
   `bb-shell/src/updates.rs`); otherwise the next release would replace the developer's build on exit.
   `BERTBROWSER_UPDATE_URL` still applies. Installing a release or unstable build over it puts it back on that
   channel.
-- **The title bar's app icon says which copy is running**: its tip is the version and where it came from
+- **Help > About says which copy is running**: the version and where it came from
   (release or unstable from GitHub, a local build, or a development build nothing installed), decided from
   Velopack's installed version (`InstallSource`, `bb_version_json`). A local or development build reports the
-  unstamped workspace version, so its tip adds when the exe was built and the folder it runs from.
+  unstamped workspace version, so About adds when the exe was built and the folder it runs from.
 - `-Watch` polls `out\<config>\app` and installs each time its executables change and then hold still for 2 s,
   so any build - `build.ps1`, CMake from an IDE, an agent - lands in the installed copy.
 - Because `bb-indexer.exe` is copied only when its bytes change, the sign-in task (which runs a byte-identical

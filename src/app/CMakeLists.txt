@@ -67,6 +67,7 @@ add_library(bbviews STATIC
   views/main/main_view_commands.cpp
   views/main/main_view_bars.cpp
   views/main/main_view_tools.cpp
+  views/main/side_pane.cpp
   views/main/tab_view.cpp
   views/main/tab_view_sync.cpp
   views/dialogs/ops_dialogs.cpp

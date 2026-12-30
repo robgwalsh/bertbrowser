@@ -235,7 +235,7 @@ typedef struct BbTabState {
   // The error is a locked archive: the banner offers Unlock.
   bool is_archive_locked;
   bool has_error;
-  // 0 none, 1 preview, 2 metadata.
+  // Two switches: 1 the preview, 2 the metadata, 3 both, 0 neither.
   uint32_t side_pane;
   double thumbnail_scale;
   // The preview pane's mode (0 auto, 1 raw, 2 hex) and its two per-tab switches (wrap, 100%).
@@ -349,10 +349,10 @@ struct BbStr bb_version(void);
 // Whether this build is on the unstable release channel, decided from its own version string.
 bool bb_is_unstable(void);
 
-// What the title-bar icon's tip says about this copy, as JSON: `version` (what this build reports),
+// What the About dialog says about this copy, as JSON: `version` (what this build reports),
 // `source` (where it came from, in words), and for a development or local build - whose version
 // does not change from one build to the next - `built` ("3 min ago") and `location` (the folder the
-// exe runs from). Built when the tip is shown, never at startup: it reads the install's manifest and
+// exe runs from). Built when it is asked for, never at startup: it reads the install's manifest and
 // the exe's date. Free with `bb_str_free`.
 enum BbStatus bb_version_json(struct BbOwnedStr *out_json);
 
@@ -442,7 +442,7 @@ enum BbStatus bb_tab_set_sort(struct BbApp *app, uint64_t tab, struct BbStr colu
 // The thumbnail slider, 0 (details list) to 1.
 enum BbStatus bb_tab_set_thumbnail_scale(struct BbApp *app, uint64_t tab, double scale);
 
-// 0 none, 1 preview, 2 metadata.
+// Two switches: 1 the preview, 2 the metadata, 3 both, 0 neither.
 enum BbStatus bb_tab_set_side_pane(struct BbApp *app, uint64_t tab, uint32_t pane);
 
 // The banner of a tab that is choosing a file for another program: `{mode: "open"|"save", title,

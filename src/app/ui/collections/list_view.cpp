@@ -80,16 +80,26 @@ void ListView::arrange(Rect r) {
 float ListView::content_width() const {
     float w = 0;
     for (const Column& c : columns_) w += c.width;
-    return w;
+    return w + fill_extra_;
 }
 
 void ListView::layout_bars() {
     const float th = ScrollBar::kThickness;
-    const float hh = show_header ? header_height : 0.0f;
+    const float hh = (show_header ? header_height : 0.0f) + header_gap;
+    filling_ = false;
+    fill_extra_ = 0;
     const float ch = static_cast<float>(count()) * row_height;
-    const float cw = content_width();
+    float cw = content_width();
     const float bw = bounds.width(), bh = std::max(0.0f, bounds.height() - hh);
     bool vn = ch > bh;
+    if (first_column_fills()) {
+        const float room = bw - (vn ? th : 0.0f) - kFillGutter;
+        filling_ = room - (cw - columns_[0].width) >= kFillMin;
+        if (filling_) {
+            fill_extra_ = room - cw;
+            cw = room;
+        }
+    }
     float vw = bw - (vn ? th : 0.0f);
     bool hn = cw > vw;
     float vh = bh - (hn ? th : 0.0f);
@@ -109,6 +119,35 @@ void ListView::layout_bars() {
     h_.area = hn ? Rect{bounds.l, body_.b, bounds.l + vw, body_.b + th} : Rect{};
     v_.set_offset(v_.offset());
     h_.set_offset(h_.offset());
+    note_first_column();
+}
+
+void ListView::note_first_column() {
+    const float right = columns_.empty() ? 0.0f : column_width(0) - h_.offset();
+    if (right == first_right_) return;
+    first_right_ = right;
+    if (on_first_column_moved) on_first_column_moved();
+}
+
+// A gripper dragged `dx` from where it was pressed. While the first column fills, everything to its right is
+// held against the right edge, so an edge follows the pointer by trading width with the column after it.
+void ListView::drag_edge(float dx) {
+    const size_t i = static_cast<size_t>(resize_col_);
+    Column& c = columns_[i];
+    if (!filling_) {
+        c.width = std::max(c.min_width, resize_w_ + dx);
+        return;
+    }
+    if (i + 1 >= columns_.size()) {  // nothing after it: it grows into the first column's room
+        const float spare = std::max(0.0f, column_width(0) - kFillMin);
+        if (i > 0) c.width = std::clamp(resize_w_ + dx, c.min_width, std::max(c.min_width, c.width + spare));
+        return;
+    }
+    Column& next = columns_[i + 1];
+    const float least = i == 0 ? kFillMin : c.min_width;
+    const float moved = std::clamp(dx, std::min(0.0f, least - resize_w_), std::max(0.0f, resize_next_ - next.min_width));
+    next.width = resize_next_ - moved;
+    if (i > 0) c.width = resize_w_ + moved;  // the first takes what is left, whatever its own width
 }
 
 std::pair<size_t, size_t> ListView::visible_range() const {
@@ -130,8 +169,8 @@ Rect ListView::row_rect(size_t row) const {
 
 Rect ListView::column_header_rect(size_t index) const {
     float x = bounds.l - h_.offset();
-    for (size_t i = 0; i < index && i < columns_.size(); ++i) x += columns_[i].width;
-    const float w = index < columns_.size() ? columns_[index].width : 0.0f;
+    for (size_t i = 0; i < index && i < columns_.size(); ++i) x += column_width(i);
+    const float w = index < columns_.size() ? column_width(index) : 0.0f;
     return {x, bounds.t, x + w, bounds.t + header_height};
 }
 
@@ -210,7 +249,8 @@ void ListView::paint(PaintContext& pc) {
             float x = x0;
             bool first_column = true;
             for (const Column& col : columns_) {
-                if (x + col.width > body_.l && x < body_.r) {
+                const float col_w = col.width + (first_column ? fill_extra_ : 0.0f);
+                if (x + col_w > body_.l && x < body_.r) {
                     const std::wstring text = provider_->cell_text(row, col.id);
                     float icon_w = 0;
                     if (first_column) {
@@ -231,12 +271,12 @@ void ListView::paint(PaintContext& pc) {
                     if (marked && !marks.lead.empty()) {
                         // The line number, quieter, then the line. Spec: Styles.xaml (Column.Cell.Match).
                         const float lw = std::ceil(pc.res.text.measure(marks.lead + L" ", style.font).width);
-                        pc.text(marks.lead, Rect{x + kCellPad + icon_w, rr.t, x + col.width - kCellPad, rr.b}, style.font,
+                        pc.text(marks.lead, Rect{x + kCellPad + icon_w, rr.t, x + col_w - kCellPad, rr.b}, style.font,
                                 sel ? row_fg : tok::TextSecondary);
                         icon_w += lw;
                     }
                     if (!text.empty()) {
-                        const float w = std::max(1.0f, col.width - 2 * kCellPad - icon_w);
+                        const float w = std::max(1.0f, col_w - 2 * kCellPad - icon_w);
                         gfx::LayoutOptions opt;
                         opt.max_width = w;
                         opt.max_height = row_height;
@@ -256,7 +296,7 @@ void ListView::paint(PaintContext& pc) {
                             if (n && SUCCEEDED(layout->HitTestTextRange(marks.start, marks.length, 0, 0, hits.data(), n, &n))) {
                                 for (const auto& m : hits) {
                                     const Rect hr = Rect::xywh(at.x + m.left, at.y + m.top, m.width, m.height).intersect(
-                                        Rect{x + kCellPad, rr.t, x + col.width - kCellPad, rr.b});
+                                        Rect{x + kCellPad, rr.t, x + col_w - kCellPad, rr.b});
                                     if (!hr.empty()) pc.fill(hr, tok::InputSelectionBackground);
                                 }
                             }
@@ -266,7 +306,7 @@ void ListView::paint(PaintContext& pc) {
                     }
                 }
                 first_column = false;
-                x += col.width;
+                x += col_w;
             }
         }
         if (marquee_) {
@@ -283,7 +323,7 @@ void ListView::paint(PaintContext& pc) {
 void ListView::paint_header(PaintContext& pc) {
     if (!show_header) return;
     const Rect hr = header_rect();
-    pc.fill(hr, tok::ListHeaderBackground);
+    pc.fill(hr, header_bg);
     pc.clip(hr.intersect(pc.dirty));
     for (size_t i = 0; i < columns_.size(); ++i) {
         const Column& col = columns_[i];
@@ -412,7 +452,8 @@ bool ListView::on_mouse_down(const MouseEvent& e) {
         if (zone >= 0) {
             resize_col_ = zone;
             resize_x_ = e.pt.x;
-            resize_w_ = columns_[static_cast<size_t>(zone)].width;
+            resize_w_ = filling_ ? column_width(static_cast<size_t>(zone)) : columns_[static_cast<size_t>(zone)].width;
+            resize_next_ = static_cast<size_t>(zone) + 1 < columns_.size() ? columns_[static_cast<size_t>(zone) + 1].width : 0.0f;
         } else {
             press_col_ = header_index_at(e.pt.x);
             press_x_ = e.pt.x;
@@ -543,12 +584,12 @@ bool ListView::on_mouse_move(const MouseEvent& e) {
     if (bar_drag_) {
         v_.mouse_move(e.pt);
         h_.mouse_move(e.pt);
+        note_first_column();
         invalidate();
         return true;
     }
     if (resize_col_ >= 0) {
-        Column& c = columns_[static_cast<size_t>(resize_col_)];
-        c.width = std::max(c.min_width, resize_w_ + (e.pt.x - resize_x_));
+        drag_edge(e.pt.x - resize_x_);
         layout_bars();
         invalidate();
         return true;
@@ -713,6 +754,7 @@ bool ListView::on_wheel(Point, int delta, Mods m) {
     const float step = m.shift ? -static_cast<float>(delta) / 120.0f * row_height * 3.0f : wheel_rows(delta) * row_height;
     if (m.shift && h_.needed()) {
         h_.set_offset(h_.offset() + step);
+        note_first_column();
         invalidate();
         return true;
     }

@@ -406,10 +406,52 @@ fn view_commands_sort_toggle_and_size() {
 
     f.app.command_run("view.preview").unwrap();
     assert_eq!(1, f.app.tab_info(tab).unwrap().side_pane);
+    // Independent switches: the metadata joins the preview, and either leaves without the other.
     f.app.command_run("view.metadata").unwrap();
+    assert_eq!(3, f.app.tab_info(tab).unwrap().side_pane);
+    for id in ["view.preview", "view.metadata"] {
+        let state: Value = json(&f.app.command_state_json(id).unwrap());
+        assert_eq!(true, state["checked"], "{id}");
+    }
+    f.app.command_run("view.preview").unwrap();
     assert_eq!(2, f.app.tab_info(tab).unwrap().side_pane);
-    f.app.command_run("view.side-pane").unwrap();
-    assert_eq!(0, f.app.tab_info(tab).unwrap().side_pane);
+    for expected in [3, 0, 1] {
+        f.app.command_run("view.side-pane").unwrap();
+        assert_eq!(expected, f.app.tab_info(tab).unwrap().side_pane);
+    }
+}
+
+/// The side pane is one column for the whole window, following the active tab: choosing it in one tab chooses it
+/// in every tab and every pane, and a tab opened later starts with it.
+#[test]
+fn the_side_pane_is_the_windows_choice_not_one_tabs() {
+    let f = Fixture::new();
+    let first = f.tab;
+    f.app.command_run("pane.split-right").unwrap();
+    let second = f.app.active_tab().unwrap();
+    assert_ne!(first, second);
+
+    f.app.command_run("view.preview").unwrap();
+    assert_eq!(1, f.app.tab_info(first).unwrap().side_pane);
+    assert_eq!(1, f.app.tab_info(second).unwrap().side_pane);
+
+    f.app.set_side_pane(first, 2).unwrap();
+    assert_eq!(2, f.app.tab_info(second).unwrap().side_pane);
+
+    f.app.command_run("tab.new").unwrap();
+    let third = f.app.active_tab().unwrap();
+    assert_eq!(2, f.app.tab_info(third).unwrap().side_pane);
+
+    // Both at once is the window's choice too.
+    f.app.command_run("view.preview").unwrap();
+    for tab in [first, second, third] {
+        assert_eq!(3, f.app.tab_info(tab).unwrap().side_pane);
+    }
+
+    f.app.set_side_pane(first, 0).unwrap();
+    for tab in [first, second, third] {
+        assert_eq!(0, f.app.tab_info(tab).unwrap().side_pane);
+    }
 }
 
 #[test]
@@ -975,18 +1017,10 @@ fn the_shipped_arrangement_is_the_default_and_stored_as_nothing() {
         .map(|t| t.as_str().unwrap())
         .collect();
     assert_eq!(
-        vec![
-            "edit.undo",
-            "edit.redo",
-            "-",
-            "tools.disk-usage",
-            "tools.duplicates",
-            "tools.changes",
-            "tools.compare",
-            "app.settings"
-        ],
+        vec!["edit.undo", "edit.redo", "-", "nav.refresh", "app.settings"],
         tokens
     );
+    // Nothing has been done yet, so there is nothing to undo.
     let undo = &title["rows"][0];
     assert_eq!("edit.undo", undo["id"]);
     assert_eq!(false, undo["enabled"]);
@@ -1228,6 +1262,9 @@ fn the_toolbar_editor_walks_menus_and_edits_in_place() {
     assert!(choices.contains("Go to tab 1") && !choices.contains("\"New tab\""));
     f.app.barpage_do("unplaced", "off").unwrap();
 
+    f.app
+        .bars_set_toolbar("title", "edit.undo tools.duplicates", -1)
+        .unwrap();
     f.app.barpage_do("select", "title").unwrap();
     f.app.barpage_do("remove", "Find duplicates").unwrap();
     let title = json(&f.app.bars_toolbar_json("title").unwrap());

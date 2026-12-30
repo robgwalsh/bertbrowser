@@ -54,6 +54,14 @@ impl IndexWatcher for NoWatchers {
     fn watch(&self, _root_key: &str, _display_path: &str) {}
 }
 
+/// The side pane's two switches, as `side_pane` holds them.
+pub(crate) const SIDE_PREVIEW: u8 = 1;
+pub(crate) const SIDE_METADATA: u8 = 2;
+
+fn side_pane_of(preview: bool, metadata: bool) -> u8 {
+    (if preview { SIDE_PREVIEW } else { 0 }) | (if metadata { SIDE_METADATA } else { 0 })
+}
+
 pub(crate) struct TabData {
     pub id: TabId,
     pub pane: PaneId,
@@ -68,7 +76,7 @@ pub(crate) struct TabData {
     pub sort_by: String,
     pub sort_desc: bool,
     pub thumbnail_scale: f64,
-    /// 0 none, 1 preview, 2 metadata.
+    /// Two switches: 1 the preview, 2 the metadata, 3 both, 0 neither.
     pub side_pane: u8,
     pub selection: HashSet<u64>,
     pub interner: HashMap<Arc<str>, u64>,
@@ -150,13 +158,7 @@ impl TabData {
             sort_by: bb_core::columns::ColumnCatalog::NAME.to_string(),
             sort_desc: false,
             thumbnail_scale: 0.0,
-            side_pane: if settings.show_metadata_pane {
-                2
-            } else if settings.show_preview_pane {
-                1
-            } else {
-                0
-            },
+            side_pane: side_pane_of(settings.show_preview_pane, settings.show_metadata_pane),
             selection: HashSet::new(),
             interner: HashMap::new(),
             next_row: 0,

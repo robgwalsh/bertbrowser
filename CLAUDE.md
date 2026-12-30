@@ -157,7 +157,7 @@ behavior - this table only says where.
 | Checksums (hash / verify) | `core/checksums/*`, `app/tools/checksum.rs`, ui: `tool_dialogs.cpp` |
 | Metadata editing (pictures, audio/video tags, documents, cover art, strip) | `core/metadata/*` (`fields`, `codec` + `codecs`, `jpeg`/`png`/`webp`/`tiff` over `exif` + `exif_fields`, `xmp`, `iptc`, `audio` + `audio_payload` + in-house `asf`, `zip_document` (`openxml`, `epub`), `planner`, `executor`), `base/fs/staged_replace.rs`, `core/undo/metadata_edit_record.rs`, `app/side_pane/metadata_pane.rs`, ui: `metadata_pane.cpp`, `bb-fixtures` (`metadata_fixtures*`), `tools/ui/metadata.bbs` |
 | Metadata for types with no codec (Windows' property handlers) | `core/metadata/property_fallback.rs`, ui: `property_host.cpp` (the COM side), `tools/ui/metadata.bbs` ("written by Windows") |
-| Side pane (none / preview / metadata) | `side_pane` in `app/browse/tabs.rs` / `commands.rs`, ui: `main_view.cpp` (three-button selector), `preview_pane.cpp`, `metadata_pane.cpp` |
+| Side pane (preview and metadata, two switches) | `side_pane` in `app/browse/tabs.rs` / `commands.rs`, ui: `side_pane.cpp` (the one column, `MainView::sync_side_pane`), `MainView::setup_status_tools` (the switches), `preview_pane.cpp`, `metadata_pane.cpp` |
 | File dates (modified/created) | `core/timestamps/*`, `core/undo/timestamp_record.rs`, the two date rows of `app/side_pane/metadata_pane.rs` |
 | Rename from tags (`{artist}`, `{taken:...}`) | `core/rename/{template,pattern,metadata_fields}.rs` |
 | Search query language | `core/search/*`, `docs/search-indexing.md` |
@@ -191,6 +191,7 @@ behavior - this table only says where.
 | Icons | `tools/icons/icons.txt` (the mapping) -> `src/app/gfx/icons.gen.h` (generated) via `build-icons.ps1` |
 | Icon size (toolbar buttons) | `IconSize` in `core/settings/app_settings.rs`, ui: `ui/core/icon_size.h` (one global, read by `command_ui.cpp` and `TabView::apply_icon_size`), `MainView::sync_icon_size`, `tools/ui/icon-size.bbs` (also the folder search that is a button until clicked) |
 | Columns (file list) | `core/columns/*`, `app/browse/columns.rs`, ui: `shell_props.cpp` (shell property values), `ui/collections/list_view.cpp` |
+| The rows above the files | `TitleBar`/`TabStrip`/`StatusBar` in `chrome.cpp`, `TabView::arrange` (`tab_view.cpp`), `ListView::fill_column`, `MenuBar::folds`, `MainView::setup_status_tools`, `tools/ui/compact.bbs` |
 | Tabs / panes / layout | `app/browse/tabs.rs`, `app/session.rs`, `app/api/tabs.rs`, `core/layout/*`, ui: `main_view.cpp` |
 | Flat branch view (Ctrl+B) | `FlatViewRules` in `core/rules.rs`, `SearchService::list_subtree` in `core/fs/search_service.rs`, `app/browse/tabs.rs` |
 | Thumbnail tiles / scrolling | `ui/collections/tile_view.cpp` (uniform tiles by arithmetic), `thumbs.cpp` (4-slot shell gate), `tools/ui/tiles.bbs` |
@@ -297,6 +298,13 @@ behavior - this table only says where.
 - **Rebuilding a widget tree from inside one of its own handlers frees the handler's widget.** Activating
   a tab rebuilds every pane (strip and all), so the tab strip activates on *release*, after a drag has
   had its chance; Settings pages rebuild through `main_.defer`, never from a button's `on_click`.
+- **One header row above the files.** The path stands in the Name column's header cell (`TabView::arrange`
+  lays the nav row over the list's header, so the body is painted first and hit last), and Name is drawn as
+  wide as the others leave without its stored width changing. It falls back to a row of its own when Name is
+  not first, under `ListView::kFillMin`, or in tiles; decided from the width alone, never the scroll bar.
+  A lone pane's `TabStrip` is a child of the title bar (`TitleBar::tabs`), a split gives each pane its own
+  (hidden while it has one tab: `TabView::set_alone` puts + and close on the path row),
+  so reach a strip through `PaneView::strip`, never as the pane's child.
 - **One whole-PC search box, in the title bar** (`MainView::title_search_`), and it is the *active*
   tab's query; each tab's own box is folder-local. A tab only touches the title box while it is active.
 - **An indeterminate `ProgressBar` animates for as long as it is indeterminate, shown or not** (its
@@ -493,8 +501,11 @@ behavior - this table only says where.
   container whose stamp changed. Held bytes are file stats plus `dir_size_cache`, falling back to a capped
   walk of our own staged copy - an estimate for the budget only, never shown as a folder size. On by
   default, unlike the change log, because nothing it holds outlives the session.
-- **The preview and the metadata pane are one three-state choice (`SidePane`), not two switches.** They
-  share a column, a splitter and a remembered width. The metadata pane follows the selection and reloads
+- **The preview and the metadata pane are two independent switches** (`side_pane`: bit 1 preview, bit 2
+  metadata; both on stacks them, preview above). They share a column and a remembered width. **There is one column for the window**, right of every
+  pane, showing the *active* tab's selection (`SidePane`, owned by `MainView`; it re-points both panes with
+  `set_tab`). So the choice is the window's: `set_side_pane` gives it to every tab and a new tab inherits it,
+  and the preview's worker reads the tab off its request, never the member the UI thread moves. The metadata pane follows the selection and reloads
   only when the selected paths *or their modified times* change - a refresh that changes neither must not
   wipe what is half typed. It never writes: Apply goes through the shell. After a write the list has
   reloaded with nothing selected, so the pane re-selects what it edited or it would answer its own edit by

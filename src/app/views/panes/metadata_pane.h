@@ -1,4 +1,4 @@
-// The metadata pane of one tab: one box per field over whatever is selected, the file's own two dates, the
+// The metadata pane: one box per field over whatever the active tab has selected, the file's own two dates, the
 // cover picture, and what Windows can tell about the one file that nobody can type. Built the first time it
 // is shown, like the preview.
 //
@@ -33,6 +33,10 @@ public:
     // Re-reads the core's model into the widgets (an apply finished, a box was typed into).
     void refresh();
     void set_active(bool active);
+    // The tab whose selection it shows: the side pane follows the active tab. The core keeps each tab's half-typed
+    // boxes, so coming back to a tab finds them as they were left.
+    void set_tab(uint64_t tab);
+    uint64_t tab() const { return tab_; }
 
     const json::Value& model() const { return model_; }
 
@@ -76,7 +80,6 @@ private:
     json::Value model_;
     std::string built_;
     bool active_ = false, suppress_ = false;
-    std::wstring shown_selection_;
 
     ui::TextBlock *title_ = nullptr, *summary_ = nullptr, *empty_ = nullptr;
     ui::StackPanel* foot_ = nullptr;        // the summary and Apply: only while something is selected

@@ -152,7 +152,6 @@ void Runner::install_ui_keys() {
     };
     verbs_[L"assert-tooltip"] = [this](const std::wstring& r) {
         auto [name, text] = split_first(require(r, "assert-tooltip"));
-        s_.view().refresh_tooltips();
         bb::ui::Widget* w = s_.view().find_named(to_utf8(name));
         if (!w) throw AssertionError("there is no element named " + to_utf8(name) + ".");
         if (!core::icontains(w->tooltip, text)) {

@@ -114,8 +114,8 @@ fn the_default_has_no_separator_doubled_or_at_an_edge() {
     menus.push(&default.title_bar.items);
 
     for items in menus {
-        assert!(!items[0].is_separator());
-        assert!(!items[items.len() - 1].is_separator());
+        assert!(!items.first().is_some_and(BarItem::is_separator));
+        assert!(!items.last().is_some_and(BarItem::is_separator));
         assert!(
             !items
                 .windows(2)
@@ -151,14 +151,31 @@ fn top_level_access_keys_are_distinct_and_clear_of_shipped_alt_chords() {
 }
 
 #[test]
-fn the_default_toolbar_is_the_buttons_the_title_bar_always_had() {
+fn the_default_toolbar_is_short_and_what_it_once_held_is_in_the_menus() {
+    let default = CommandBarDefaults::default_set();
     assert_eq!(
-        "edit.undo edit.redo | tools.disk-usage tools.duplicates tools.changes tools.compare app.settings",
-        show(&toolbar(
-            &CommandBarDefaults::default_set().title_bar.items,
-            &Source::default()
-        ))
+        "edit.undo edit.redo | nav.refresh app.settings",
+        show(&toolbar(&default.title_bar.items, &Source::default()))
     );
+    let menus_only = CommandBarSet {
+        title_bar: ToolbarSpec::default(),
+        ..default.clone()
+    };
+    let menus: Vec<String> = CommandBarRules::flatten(&menus_only)
+        .iter()
+        .filter_map(|i| i.id.clone())
+        .collect();
+    for id in [
+        "edit.undo",
+        "edit.redo",
+        "tools.disk-usage",
+        "tools.duplicates",
+        "tools.changes",
+        "tools.compare",
+        "app.settings",
+    ] {
+        assert!(menus.iter().any(|m| m == id), "{id} is in no menu");
+    }
     assert!(CommandBarDefaults::default_set().rows.is_empty());
 }
 

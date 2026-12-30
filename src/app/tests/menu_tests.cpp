@@ -448,6 +448,42 @@ TEST(menu_in_owned_popup_windows_parked) {
 
 // ---- tooltips -----------------------------------------------------------------------------------------
 
+// With no room under the pointer the tip goes above, and clears the button rather than covering half of it.
+TEST(tooltip_above_a_button_at_the_bottom_clears_it) {
+    MenuRig m;
+    Widget button;
+    button.bounds = {300, 578, 326, 600};
+    m.layer->show_tip(L"Metadata pane", {313, 592}, &button);
+    CHECK(m.layer->tip_visible());
+    CHECK(m.layer->tip_rect().b <= button.bounds.t);
+    m.layer->hide_tip();
+}
+
+// A toolbar is one widget with many buttons: its text is set by the move itself, and changes from part to part.
+TEST(tooltip_of_a_widget_that_names_its_parts_as_the_pointer_moves) {
+    struct Parts : Widget {
+        bool on_mouse_move(const MouseEvent& e) override {
+            tooltip = e.pt.x < 300 ? L"Undo" : e.pt.x < 400 ? L"Refresh" : L"";
+            return false;
+        }
+    };
+    MenuRig m;
+    auto* parts = m.under->emplace<Parts>();
+    parts->bounds = m.under->bounds;
+    m.rig.move({250, 200});
+    m.wait(600);
+    CHECK(m.layer->tip_visible());
+    CHECK_TEXT(m.layer->tip_text(), L"Undo");
+    m.rig.move({350, 200});
+    CHECK(!m.layer->tip_visible());
+    m.wait(600);
+    CHECK_TEXT(m.layer->tip_text(), L"Refresh");
+    m.rig.move({450, 200});
+    CHECK(!m.layer->tip_visible());
+    m.wait(600);
+    CHECK(!m.layer->tip_visible());
+}
+
 TEST(tooltip_appears_after_rest_and_hides_on_leave_or_press) {
     MenuRig m;
     m.under->tooltip = L"Does the underneath thing";
@@ -622,6 +658,34 @@ TEST(menu_bar_layout_and_click_opens_dropdown) {
     CHECK(b.log.size() == 1 && b.log[0] == "thumbs");
     CHECK(!b.bar->in_mode());
     CHECK(!b.mode_log.empty() && !b.mode_log.back());
+}
+
+TEST(menu_bar_folds_to_a_button) {
+    BarRig b;
+    b.bar->folds = true;
+    b.rig.root.request_layout();
+    b.rig.render();
+    CHECK(b.bar->folded());
+    CHECK_NEAR(b.bar->measure({900, 28}).w, MenuBar::kFoldedWidth, 0.01);
+    // A press on it unrolls the headings, the first one open; hovering another switches as ever.
+    b.rig.click(b.heading(0));
+    CHECK(!b.bar->folded());
+    CHECK_EQ(b.bar->open_index(), 0);
+    CHECK(b.bar->bounds.width() > MenuBar::kFoldedWidth);
+    b.rig.move(b.heading(1));
+    CHECK_EQ(b.bar->open_index(), 1);
+    b.rig.click(b.heading(1));
+    CHECK(b.bar->folded());
+    CHECK_NEAR(b.bar->bounds.width(), MenuBar::kFoldedWidth, 0.01);
+    // Alt unrolls them with nothing open; Alt+letter opens that menu.
+    b.tap_alt();
+    CHECK(!b.bar->folded());
+    b.tap_alt();
+    CHECK(b.bar->folded());
+    b.rig.root.key_down(VK_MENU);
+    b.rig.root.key_down('E');
+    b.rig.root.key_up(VK_MENU);
+    CHECK_EQ(b.bar->open_index(), 1);
 }
 
 TEST(menu_bar_press_drag_release_picks_an_item) {

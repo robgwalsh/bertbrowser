@@ -15,7 +15,7 @@ void MenuBar::set_menus(std::vector<MenuBarEntry> menus) {
     invalidate();
 }
 
-Size MenuBar::measure(Size) {
+void MenuBar::lay_out() {
     lefts_.clear();
     float x = 0;
     for (const MenuBarEntry& m : menus_) {
@@ -23,11 +23,26 @@ Size MenuBar::measure(Size) {
         x += std::ceil(res().text.measure(parse_menu_label(m.text).display, style.font).width) + 2 * kHeadingPad;
     }
     lefts_.push_back(x);
-    return fixed_or({x, 28.0f});
+}
+
+Size MenuBar::measure(Size) {
+    lay_out();
+    return fixed_or({folded() ? kFoldedWidth : lefts_.back(), 28.0f});
+}
+
+void MenuBar::set_mode(bool on) {
+    mode_ = on;
+    if (!folds) return;
+    invalidate();
+    if (on) lay_out();
+    bounds.r = bounds.l + (on ? lefts_.back() : kFoldedWidth);
+    hover_ = -1;
+    invalidate();
 }
 
 Rect MenuBar::heading_rect(int i) const {
     if (i < 0 || static_cast<size_t>(i) + 1 >= lefts_.size()) return {};
+    if (folded()) return i == 0 ? bounds : Rect{};  // the button is the first heading
     return Rect{bounds.l + lefts_[static_cast<size_t>(i)], bounds.t, bounds.l + lefts_[static_cast<size_t>(i) + 1], bounds.b};
 }
 
@@ -40,6 +55,13 @@ int MenuBar::heading_at(Point p) const {
 
 void MenuBar::paint(PaintContext& pc) {
     Widget::paint(pc);
+    if (folded()) {
+        if (hover_ >= 0) pc.fill(bounds.deflate(3, 4, 3, 4), tok::ToolbarHoverBackground);
+        const float cx = std::floor((bounds.l + bounds.r) / 2), cy = std::floor((bounds.t + bounds.b) / 2) + 0.5f;
+        for (const float dy : {-4.0f, 0.0f, 4.0f}) pc.line({cx - 7, cy + dy}, {cx + 7, cy + dy}, style.fg);
+        return;
+    }
+    if (folds) pc.fill(bounds, unrolled_bg);
     const bool show_acc = mode_ || alt_pending_;
     for (int i = 0; static_cast<size_t>(i) + 1 < lefts_.size(); ++i) {
         const Rect r = heading_rect(i);
@@ -72,7 +94,7 @@ void MenuBar::open(int index, bool select_first, bool button_down) {
     MenuBarEntry& entry = menus_[static_cast<size_t>(index)];
     if (entry.on_opening) entry.on_opening(entry.items);
     const bool was_mode = mode_;
-    mode_ = true;
+    if (!was_mode) set_mode(true);
     alt_pending_ = false;
     active_ = index;
     MenuOpen o;
@@ -127,7 +149,7 @@ void MenuBar::on_dropdown_closed(MenuClose why) {
 
 void MenuBar::enter_mode() {
     if (mode_ || menus_.empty() || !root() || !allowed()) return;
-    mode_ = true;
+    set_mode(true);
     active_ = 0;
     root()->set_modal(this);
     invalidate();
@@ -136,7 +158,7 @@ void MenuBar::enter_mode() {
 
 void MenuBar::exit_mode() {
     if (!mode_) return;
-    mode_ = false;
+    set_mode(false);
     alt_pending_ = false;
     active_ = -1;
     if (open_ >= 0) {

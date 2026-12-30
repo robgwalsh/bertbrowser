@@ -76,6 +76,14 @@ public:
     float row_height = 22.0f;
     float header_height = 26.0f;
     bool show_header = true;
+    Token header_bg = tok::ListHeaderBackground;
+    // Room kept between the header and the first row, for what the view lays there (its banners).
+    float header_gap = 0;
+    // The column (by id) that is given just the room the others leave, while it stands first and that is at
+    // least `kFillMin`; -1 for none. Its own `width` is untouched: that is what it goes back to otherwise. A strip at the right
+    // stays empty, so there is still somewhere to start a marquee or ask for the folder's menu.
+    int fill_column = -1;
+    static constexpr float kFillGutter = 20.0f, kFillMin = 260.0f;
 
     // Hooks.
     std::function<void(int column_id, bool ascending)> on_sort;
@@ -83,6 +91,7 @@ public:
     std::function<void(size_t row)> on_middle;         // a middle click on a row; does not select it
     std::function<void()> on_columns_changed;          // resize or reorder finished
     std::function<void(const std::wstring&)> on_typeahead;  // the prefix typed so far; call select_row
+    std::function<void()> on_first_column_moved;             // its right edge is somewhere else
     std::function<void(Point)> on_header_menu;               // a right click on the header strip
     std::function<void(Point, size_t row)> on_context;       // a right click on a row (npos: on empty space)
     // A press on a row moved far enough to be a drag, with the button that started it. The selection change a
@@ -116,6 +125,8 @@ public:
     std::pair<size_t, size_t> visible_range() const;  // [first, last)
     Rect row_rect(size_t row) const;
     Rect column_header_rect(size_t index) const;
+    float column_width(size_t index) const { return columns_[index].width + (index == 0 ? fill_extra_ : 0.0f); }
+    bool first_column_fills() const { return fill_column >= 0 && !columns_.empty() && columns_[0].id == fill_column; }
     size_t row_at(Point p) const;  // npos when not over a row
     float content_width() const;
     size_t painted_rows() const { return painted_rows_; }  // by the last paint
@@ -138,6 +149,12 @@ public:
 private:
     void auto_fit(size_t index);  // the double click on a gripper
     void layout_bars();
+    void note_first_column();
+    void drag_edge(float dx);
+    bool filling_ = false;
+    float fill_extra_ = 0;       // what the first column has beyond (or short of) its own width
+    float first_right_ = -1;     // its right edge from bounds.l, as last told
+    float resize_next_ = 0;  // as they were when a gripper was pressed
     int resize_zone(Point p) const;  // column index whose right edge is under p, or -1
     int header_index_at(float x) const;
     size_t clamp_row(long long r) const;

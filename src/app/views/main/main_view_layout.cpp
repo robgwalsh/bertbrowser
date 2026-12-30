@@ -76,10 +76,6 @@ void MainView::wire_tab_strip(TabStrip& strip, uint64_t pane) {
         activate_pane(pane);
         execute_command(L"tab.new");
     };
-    strip.on_split = [this, pane](bool right) {
-        activate_pane(pane);
-        execute_command(right ? L"pane.split-right" : L"pane.split-below");
-    };
     strip.on_context = [this](uint64_t tab, Point at) { show_context_menu(tab_menu(tab), at); };
     auto tip = [app](const wchar_t* text, const wchar_t* command) {
         BbOwnedStr o{};
@@ -87,8 +83,6 @@ void MainView::wire_tab_strip(TabStrip& strip, uint64_t pane) {
         return g.empty() ? std::wstring(text) : std::wstring(text) + L" (" + g + L")";
     };
     strip.new_tab_button()->tooltip = tip(L"New tab here", L"tab.new");
-    strip.split_right_button()->tooltip = tip(L"Split pane to the right", L"pane.split-right");
-    strip.split_below_button()->tooltip = tip(L"Split pane below", L"pane.split-below");
 }
 
 MenuItems MainView::tab_menu(uint64_t tab) {
@@ -141,12 +135,19 @@ void MainView::sync_layout() {
             entries.push_back({id, core_.tab_text(id, BB_TEXT_TITLE), id == static_cast<uint64_t>(p["activeTab"].i64(-1)),
                                core_.tab_text(id, BB_TEXT_PATH)});
         }
+        // Split, a pane with one tab needs no row to choose it from.
+        const bool alone = !title_->tabs && entries.size() == 1;
         pv->strip->set_tabs(std::move(entries), pv->pane() == active_pane_);
+        pv->strip->set_visible(!alone);
+        if (pv->content) pv->content->set_alone(alone, pv->pane() == active_pane_);
     }
+    sync_tree_head();
+    title_->request_layout();  // the tabs there are as wide as their titles
     if (active_tab_) {
         reveal_in_tree(core_.tab_text(active_tab_, BB_TEXT_PATH));
     }
     sync_title_search();
+    sync_side_pane();  // the active tab may be another one now
     refresh_status();
 }
 
@@ -160,6 +161,10 @@ void MainView::rebuild_layout(const json::Value& st) {
         }
     }
     pane_views_.clear();
+    if (title_->tabs) {
+        title_->remove_child(title_->tabs);
+        title_->tabs = nullptr;
+    }
     if (layout_root_) {
         pane_host_->remove_child(layout_root_);
         layout_root_ = nullptr;
@@ -180,12 +185,37 @@ void MainView::rebuild_layout(const json::Value& st) {
     pane_host_->request_layout();
 }
 
+// The sidebar's header is as high as the row it stands beside: the one pane's path and column headers, or the
+// tabs of the panes at the top.
+void MainView::sync_tree_head() {
+    if (!tree_head_) return;
+    const bool strip = !title_->tabs && !pane_views_.empty() && pane_views_.front()->strip->flags.visible;
+    const float h = !strip ? TabView::nav_height() - 1 : TabStrip::kHeight;
+    if (tree_head_->height == h) return;
+    tree_head_->height = h;
+    tree_head_->request_layout();
+}
+
+void MainView::set_pane_left(float x) {
+    if (title_->pane_left == x) return;
+    title_->pane_left = x;
+    title_->arrange(title_->bounds);
+    title_->invalidate();
+}
+
 std::unique_ptr<Widget> MainView::build_node(const json::Value& node, const json::Value& panes, const std::vector<uint32_t>& path) {
     if (node["kind"].str() == "pane") {
         const uint64_t id = static_cast<uint64_t>(node["pane"].i64());
         auto pv = std::make_unique<PaneView>(*this, id);
         pv->name = "Pane" + std::to_string(id);
-        pv->strip = pv->emplace<TabStrip>();
+        // One pane: its tabs are the window's, in the title bar. Split, each pane has its own above it.
+        if (path.empty()) {
+            pv->strip = title_->tabs = title_->emplace<TabStrip>();
+            pv->strip->in_title = true;
+            pv->strip->nc_hit = HTCLIENT;
+        } else {
+            pv->strip = pv->emplace<TabStrip>();
+        }
         pv->strip->name = "TabHost";
         pv->strip->on_activate = [this](uint64_t t) { activate_tab(t); };
         pv->strip->on_close = [this](uint64_t t) { close_tab(t); };

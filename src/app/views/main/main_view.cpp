@@ -49,49 +49,19 @@ MainView::MainView(core::Core& core, platform::Window& window)
     wire_window(std::move(outer));
 }
 
-namespace {
-// The caption's app icon. Its tip says which build this is and where it came from (a release or unstable
-// build from GitHub, a local build from a checkout, or a development build nothing installed), asked of the
-// core each time it is shown, so nothing about it is read at startup.
-class AppIconView : public ImageView {
-public:
-    bool has_rich_tip() const override { return true; }
-    std::unique_ptr<Widget> make_rich_tip(gfx::Resources& res) override {
-        BbOwnedStr o{};
-        const json::Value v = bb_version_json(&o) == BB_OK ? json::parse(core::utf8(core::take(o))) : json::Value{};
-        RichTipContent c;
-        c.title = L"BertBrowser " + core::wide(v["version"].str());
-        c.subtitle = core::wide(v["source"].str());
-        if (!v["built"].str().empty()) c.rows.push_back({L"Built", core::wide(v["built"].str())});
-        if (!v["location"].str().empty()) c.rows.push_back({L"Running from", core::wide(v["location"].str())});
-        return std::make_unique<RichTip>(res, std::move(c));
-    }
-};
-}  // namespace
-
-// The caption: icon, menu bar, toolbar, the switchers and the search group.
+// The caption: menu button, toolbar, the switchers, the one pane's tabs and the search group.
 void MainView::setup_title_bar(DockPanel& root) {
     title_ = root.emplace<TitleBar>();
     title_->name = "TitleBarRoot";
     title_->dock = Dock::Top;
     title_->show_title = false;
-    // The app's icon at the left of the caption; a click on it is the window menu. Spec: MainWindow.xaml
-    // (ShowsAppIcon). The harness exe has no icon resource, and shows none. Its tip is the version (AppIconView).
-    if (HICON icon = static_cast<HICON>(LoadImageW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(1), IMAGE_ICON, 32, 32, LR_DEFAULTCOLOR))) {
-        auto* logo = title_->emplace<AppIconView>();
-        logo->name = "TitleAppIcon";
-        logo->interactive = false;
-        logo->checkerboard = false;
-        logo->style.bg = gfx::kNoToken;
-        logo->nc_hit = HTSYSMENU;
-        logo->set_image(icon_picture(icon, 32));
-        DestroyIcon(icon);
-        title_->app_icon = logo;
-    }
     menu_bar_ = title_->emplace<MenuBar>();
     menu_bar_->name = "MainMenu";
     menu_bar_->nc_hit = HTCLIENT;
+    menu_bar_->folds = true;
     title_->left = menu_bar_;
+    title_->left_slot = MenuBar::kFoldedWidth;
+    title_->tabs_live = [this] { return !dialog_open_ && !(settings_ && settings_->is_open()); };
     title_toolbar_ = title_->emplace<CommandToolbar>("title");
     title_toolbar_->name = "TitleToolbar";
     title_toolbar_->style.bg = gfx::kNoToken;
@@ -194,9 +164,11 @@ void MainView::setup_title_switchers() {
     title_->after = switchers_;
 }
 
+constexpr float kSearchMax = 250.0f;
+
 void MainView::setup_title_search() {
     // The command palette beside the whole-PC search: both are "find it by typing", one for commands and
-    // one for files. Centred on the bar. Spec: MainWindow.xaml (TitleBarSearchGroup).
+    // one for files. At the right of the bar. Spec: MainWindow.xaml (TitleBarSearchGroup).
     title_search_group_ = title_->emplace<StackPanel>(Orientation::Horizontal, 4.0f);
     title_search_group_->name = "TitleBarSearchGroup";
     title_search_group_->nc_hit = HTCLIENT;
@@ -218,7 +190,7 @@ void MainView::setup_title_search() {
         },
         [this] { execute_command(L"search.save"); });
     title_search_->name = "GlobalSearchBox";
-    title_search_->width = 300;
+    title_search_->width = kSearchMax;
     title_search_->height = 26;
     // A well in the title bar: the window's own colour inside a faint edge. Spec: HeaderFieldBorder.
     title_search_->style.bg = tok::WindowBackground;
@@ -239,21 +211,8 @@ void MainView::setup_title_search() {
     title_search_->on_cancel = [this] {
         if (TabView* tv = active_view()) tv->search_escape(true);
     };
-    // The syntax reference, to the right of the field it explains. Spec: MainWindow.xaml (SearchSyntaxButton).
-    auto* syntax = title_search_group_->emplace<Button>();
-    syntax->name = "SearchSyntaxButton";
-    syntax->icon = &icons::Properties;
-    syntax->tooltip = L"What you can type here";
-    syntax->width = 30;
-    syntax->height = 26;
-    syntax->style.bg = tok::TitleBarBackground;
-    syntax->style.border = tok::TitleBarBackground;
-    syntax->style.fg = tok::TitleBarForeground;
-    syntax->flags.tab_stop = false;
-    syntax->nc_hit = HTCLIENT;
-    syntax->on_click = [this] { execute_command(L"search.syntax"); };
-    title_->center = title_search_group_;
-    refresh_tooltips();  // and again whenever a key is rebound
+    title_->search = title_search_group_;
+    title_->fit_search = [this](float room) { title_search_->width = std::clamp(room - 34.0f, 130.0f, kSearchMax); };
 }
 
 // Everything under the title bar: the toolbar rows and the status bar. Returns the dock the rest is put in.
@@ -277,7 +236,23 @@ DockPanel* MainView::setup_browser(DockPanel& root) {
     status_->on_scale = [this](double scale) {
         if (active_tab_) bb_tab_set_thumbnail_scale(core_.app(), active_tab_, scale);
     };
+    setup_status_tools();
     return browser_dock;
+}
+
+// What acts on the view rather than the place, at the right of the status bar: it is about the active tab, as the
+// line it ends is. The two side panes are switches of their own, and both can be on.
+void MainView::setup_status_tools() {
+    auto add = [this](const char* id, const IconData& icon, bool gap, const wchar_t* command) {
+        return status_->add_button(id, icon, gap, [this, command] { execute_command(command); });
+    };
+    split_right_tool_ = add("SplitRightButton", icons::SplitRight, true, L"pane.split-right");
+    split_below_tool_ = add("SplitBelowButton", icons::SplitBelow, false, L"pane.split-below");
+    hidden_tool_ = add("HiddenToggle", icons::Hidden, true, L"view.hidden");
+    flat_tool_ = add("FlatViewToggle", icons::FlatView, false, L"view.flat");
+    preview_tool_ = add("SidePanePreview", icons::PreviewPane, true, L"view.preview");
+    metadata_tool_ = add("SidePaneMetadata", icons::Metadata, false, L"view.metadata");
+    refresh_tooltips();  // the title bar's too, built before this; and again whenever a key is rebound
 }
 
 void MainView::setup_transfer_strip(DockPanel& browser_dock) {
@@ -383,7 +358,7 @@ void MainView::setup_sidebar(DockPanel& browser_dock) {
         head->name = "FolderTreeHeader";
         head->dock = Dock::Top;
         head->pad = 3;
-        head->height = TabStrip::kHeight;  // level with the tab strip beside it
+        tree_head_ = head;  // level with the row beside it: sync_tree_head
         head->style.bg = tok::SurfaceBackground;
         auto* title = head->emplace<TextBlock>(L"DRIVES");
         title->style.fg = tok::TextMuted;
@@ -445,11 +420,39 @@ void MainView::setup_sidebar(DockPanel& browser_dock) {
     };
 }
 
+namespace {
+
+// The panes and, at their right, the one side pane. Each pane keeps at least its minimum width beside it.
+class PaneColumn : public DockPanel {
+public:
+    explicit PaneColumn(MainView& main) : main_(main) {}
+    Size measure(Size avail) override {
+        clamp(avail.w);
+        return DockPanel::measure(avail);
+    }
+    void arrange(Rect r) override {
+        clamp(r.width());
+        DockPanel::arrange(r);
+        main_.set_pane_left(r.l);
+    }
+
+private:
+    void clamp(float total) {
+        if (SidePane* side = main_.side_pane()) side->clamp_to(total, 160.0f * static_cast<float>(std::max<size_t>(1, main_.pane_count())));
+    }
+    MainView& main_;
+};
+
+}  // namespace
+
 void MainView::setup_pane_column() {
     // The panes, with the compare banner above them and not above the sidebar: a comparison is one
-    // thing spanning two panes. Spec: MainWindow.xaml (PaneHostSite).
-    auto* pane_column = main_split_->emplace<DockPanel>();
+    // thing spanning two panes. Spec: MainWindow.xaml (PaneHostSite). The side pane runs the full height at
+    // the right, beside every pane, and shows the active tab's selection.
+    auto* pane_column = main_split_->emplace<PaneColumn>(*this);
     pane_column->name = "PaneColumn";
+    side_ = pane_column->emplace<SidePane>(*this, core_);
+    side_->dock = Dock::Right;
     pane_column->add(make_compare_banner(*this));
     pane_host_ = pane_column->emplace<Panel>();
     pane_host_->name = "PaneHostSite";
@@ -862,11 +865,26 @@ void MainView::show_context_menu(MenuItems items, Point at) {
     popup_->open_menu(*floating_menu_, o);
 }
 
-bool MainView::preview_pending() const {
-    for (const auto& kv : by_tab_) {
-        if (kv.second->side_pending()) return true;
+bool MainView::preview_pending() const { return side_ && side_->pending(); }
+
+void MainView::sync_side_pane() {
+    if (!side_ || !active_tab_) return;
+    try {
+        const BbTabState st = core_.tab_state(active_tab_);
+        side_->sync(active_tab_, st);
+        BbOwnedStr o{};
+        const bool hidden = bb_settings_get(core_.app(), core::s(L"showHiddenItems"), &o) == BB_OK && core::take(o) == L"true";
+        const std::pair<StatusButton*, bool> lit[] = {{hidden_tool_, hidden},
+                                                      {flat_tool_, st.is_flat_view},  // the mode, not the listing
+                                                      {preview_tool_, (st.side_pane & kSidePreview) != 0},
+                                                      {metadata_tool_, (st.side_pane & kSideMetadata) != 0}};
+        for (const auto& [button, on] : lit) {
+            if (button->primary == on) continue;
+            button->primary = on;
+            button->invalidate();
+        }
+    } catch (const core::CoreError&) {
     }
-    return false;
 }
 
 size_t MainView::thumbnails_pending() const {
@@ -925,6 +943,7 @@ void MainView::sync_icon_size() {
     for (CommandToolbar* tb : row_toolbars_) tb->apply_icon_size();
     rows_panel_->height = static_cast<float>(row_toolbars_.size()) * m.bar;
     for (auto& kv : by_tab_) kv.second->apply_icon_size();
+    sync_tree_head();
     window_.root().request_layout();
 }
 
@@ -935,6 +954,14 @@ void MainView::refresh_tooltips() {
     BbApp* app = core_.app();
     if (Widget* palette = title_search_group_ ? title_search_group_->find("PaletteButton") : nullptr) {
         palette->tooltip = gesture_tip(app, L"Command palette \u2014 find any command by name", L"app.palette");
+    }
+    if (split_right_tool_) {
+        split_right_tool_->tooltip = gesture_tip(app, L"Split pane to the right", L"pane.split-right");
+        split_below_tool_->tooltip = gesture_tip(app, L"Split pane below", L"pane.split-below");
+        hidden_tool_->tooltip = gesture_tip(app, L"Hidden items", L"view.hidden");
+        flat_tool_->tooltip = gesture_tip(app, L"Flat view \u2014 everything under this folder", L"view.flat");
+        preview_tool_->tooltip = gesture_tip(app, L"Preview pane", L"view.preview");
+        metadata_tool_->tooltip = gesture_tip(app, L"Metadata pane", L"view.metadata");
     }
     if (title_search_) title_search_->tooltip = gesture_tip(app, L"Search every indexed drive", L"search.pc");
 }

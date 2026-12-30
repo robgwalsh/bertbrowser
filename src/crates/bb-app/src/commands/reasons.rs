@@ -31,7 +31,8 @@ impl Shared<'_> {
         self.0.comparing.then(|| WHILE_COMPARING.to_string())
     }
     fn no_preview(&self) -> Option<String> {
-        (self.0.side_pane != 1).then(|| "The preview pane is closed.".to_string())
+        (self.0.side_pane & crate::app::SIDE_PREVIEW == 0)
+            .then(|| "The preview pane is closed.".to_string())
     }
     fn only_pane(&self) -> Option<String> {
         (self.0.pane_count < 2).then(|| "This is the only pane.".to_string())

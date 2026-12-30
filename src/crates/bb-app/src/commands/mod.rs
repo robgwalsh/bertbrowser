@@ -23,7 +23,7 @@ use bb_core::layout::SplitOrientation;
 use bb_core::transfer::TransferVerb;
 use serde_json::{Value, json};
 
-use crate::app::{Inner, TabCell, lock};
+use crate::app::{Inner, SIDE_METADATA, SIDE_PREVIEW, TabCell, lock};
 use crate::ids::{AppError, AppResult, PaneId, TabId};
 
 pub const SETTINGS_OPEN_REASON: &str = "Not while Settings is open.";
@@ -843,8 +843,8 @@ impl Inner {
 /// `checked` for a command that is a switch or one of a set.
 fn checked_in(ctx: &Ctx, id: &str) -> bool {
     match id {
-        "view.preview" => ctx.side_pane == 1,
-        "view.metadata" => ctx.side_pane == 2,
+        "view.preview" => ctx.side_pane & SIDE_PREVIEW != 0,
+        "view.metadata" => ctx.side_pane & SIDE_METADATA != 0,
         "view.flat" => ctx.is_flat_view,
         "view.hidden" => ctx.show_hidden,
         "view.details" => ctx.thumbnail_scale <= 0.0,
@@ -859,14 +859,14 @@ fn checked_in(ctx: &Ctx, id: &str) -> bool {
         "tools.compare" => ctx.comparing,
         "tools.compare-differences" => ctx.differences_only,
         "app.match-windows-theme" => ctx.following_system,
-        "preview.mode-auto" => ctx.side_pane == 1 && ctx.preview_mode == 0,
-        "preview.mode-raw" => ctx.side_pane == 1 && ctx.preview_mode == 1,
-        "preview.mode-hex" => ctx.side_pane == 1 && ctx.preview_mode == 2,
-        "preview.wrap" => ctx.side_pane == 1 && ctx.preview_wrap,
-        "preview.fit" => ctx.side_pane == 1 && !ctx.preview_fit,
-        "preview.auto-advance" => ctx.side_pane == 1 && ctx.auto_advance,
-        "preview.loop" => ctx.side_pane == 1 && ctx.loop_video,
-        "preview.autoplay" => ctx.side_pane == 1 && ctx.auto_play,
+        "preview.mode-auto" => ctx.side_pane & SIDE_PREVIEW != 0 && ctx.preview_mode == 0,
+        "preview.mode-raw" => ctx.side_pane & SIDE_PREVIEW != 0 && ctx.preview_mode == 1,
+        "preview.mode-hex" => ctx.side_pane & SIDE_PREVIEW != 0 && ctx.preview_mode == 2,
+        "preview.wrap" => ctx.side_pane & SIDE_PREVIEW != 0 && ctx.preview_wrap,
+        "preview.fit" => ctx.side_pane & SIDE_PREVIEW != 0 && !ctx.preview_fit,
+        "preview.auto-advance" => ctx.side_pane & SIDE_PREVIEW != 0 && ctx.auto_advance,
+        "preview.loop" => ctx.side_pane & SIDE_PREVIEW != 0 && ctx.loop_video,
+        "preview.autoplay" => ctx.side_pane & SIDE_PREVIEW != 0 && ctx.auto_play,
         _ => false,
     }
 }

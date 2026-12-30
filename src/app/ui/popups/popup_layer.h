@@ -45,7 +45,7 @@ public:
 
     // Tooltips. Shown by hovering a widget with `tooltip` text (or a rich tip, Widget::has_rich_tip); these are
     // for direct use and tests.
-    void show_tip(const std::wstring& text, Point pointer);
+    void show_tip(const std::wstring& text, Point pointer, const Widget* owner = nullptr);
     // `w`'s tip as hovering it would show it, with the pointer at the middle of its bottom edge (the harness's `tip`).
     void show_tip_for(Widget* w);
     // Rebuilds `owner`'s rich tip in place if it is the one showing (what it says moved); otherwise nothing. It

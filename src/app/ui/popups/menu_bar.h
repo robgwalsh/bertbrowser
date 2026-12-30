@@ -20,6 +20,13 @@ struct MenuBarEntry {
 class MenuBar : public Widget {
 public:
     static constexpr float kHeadingPad = 10.0f;
+    static constexpr float kFoldedWidth = 36.0f;
+
+    // Folded, the bar is one button until a menu is wanted: a press on it, Alt, F10 or Alt+letter unrolls the
+    // headings from where it stands, over whatever is beside it, and leaving menu mode folds them away.
+    bool folds = false;
+    Token unrolled_bg = tok::TitleBarBackground;
+    bool folded() const { return folds && !mode_; }
 
     MenuBar();
 
@@ -62,6 +69,8 @@ private:
     bool allowed() const { return !allows_mode || allows_mode(); }
     void on_dropdown_closed(MenuClose why);
     void step(int dir, bool reopen);
+    void set_mode(bool on);  // and with it the fold
+    void lay_out();
 
     std::vector<MenuBarEntry> menus_;
     std::vector<float> lefts_;  // heading i spans [lefts_[i], lefts_[i + 1]) from bounds.l

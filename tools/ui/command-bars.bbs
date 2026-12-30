@@ -11,9 +11,16 @@ refresh
 
 assert-bars default
 assert-menu-bar File | Edit | View | Go | Tools | Help
-assert-toolbar title edit.undo edit.redo - tools.disk-usage tools.duplicates tools.changes tools.compare app.settings
+assert-toolbar title edit.undo edit.redo - nav.refresh app.settings
+assert-toolbar-item title nav.refresh enabled
 assert-hidden ToolbarRows
 shot 01-default TitleBarRoot
+
+# A longer toolbar, as somebody might arrange it.
+command-bars toolbar title edit.undo edit.redo - tools.disk-usage tools.duplicates tools.changes tools.compare app.settings
+assert-bars custom
+assert-toolbar title edit.undo edit.redo - tools.disk-usage tools.duplicates tools.changes tools.compare app.settings
+shot 01b-title-buttons TitleBarRoot
 
 # Nothing has been done, so there is nothing to undo; the rest of the toolbar is live.
 assert-toolbar-item title edit.undo disabled
@@ -138,10 +145,12 @@ palette close
 # --- Settings open: the folders' commands grey, the app's own do not ---
 
 command-bars reset
+command-bars toolbar title edit.undo edit.redo - tools.disk-usage tools.duplicates tools.changes tools.compare app.settings
 settings command-bars
 assert-toolbar-item title tools.disk-usage disabled
 assert-toolbar-item title app.settings enabled
 shot 04-settings-page
+command-bars reset
 
 menu main File under-settings
 assert-menu-item New tab
@@ -201,6 +210,7 @@ assert-no-bar-choice New tab
 settings bars unplaced off
 
 # A toolbar, edited the same way.
+command-bars toolbar title edit.undo edit.redo - tools.disk-usage tools.duplicates tools.changes tools.compare app.settings
 settings bars select title
 assert-bar-rows Undo | Redo | - | Analyse disk usage | Find duplicates | What changed here | Compare with other pane | Settings
 settings bars remove Find duplicates

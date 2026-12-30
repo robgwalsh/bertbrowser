@@ -19,7 +19,7 @@ use bb_core::rules::FlatViewRules;
 use bb_core::search::SearchQuery;
 use bb_paths::PathKey;
 
-use crate::app::{Inner, TabCell, TabData, lock};
+use crate::app::{Inner, SIDE_METADATA, SIDE_PREVIEW, TabCell, TabData, lock};
 use crate::browse::dirwatch::DirWatcher;
 use crate::browse::rows::Row;
 use crate::browse::sort::SortSpec;
@@ -1326,15 +1326,33 @@ impl Inner {
         Ok(())
     }
 
+    /// The side pane is one column for the whole window, showing the active tab's selection, so the choice is
+    /// the window's: every tab is given it, and a new tab inherits it. `tab` only has to be alive. `pane` is
+    /// two independent switches: `SIDE_PREVIEW` and `SIDE_METADATA`, either, both or neither.
     pub(crate) fn set_side_pane(&self, tab: TabId, pane: u8) -> AppResult<()> {
-        let cell = self.tab(tab)?;
-        lock(&cell).side_pane = pane.min(2);
+        let pane = pane & (SIDE_PREVIEW | SIDE_METADATA);
+        self.tab(tab)?;
+        let cells: Vec<(TabId, TabCell)> = lock(&self.shell)
+            .tabs
+            .iter()
+            .map(|(id, c)| (*id, c.clone()))
+            .collect();
+        let mut moved = Vec::new();
+        for (id, cell) in cells {
+            let mut t = lock(&cell);
+            if t.side_pane != pane {
+                t.side_pane = pane;
+                moved.push(id);
+            }
+        }
         {
             let mut settings = lock(&self.settings);
-            settings.show_preview_pane = pane == 1;
-            settings.show_metadata_pane = pane == 2;
+            settings.show_preview_pane = pane & SIDE_PREVIEW != 0;
+            settings.show_metadata_pane = pane & SIDE_METADATA != 0;
         }
-        self.hub.emit(AppEvent::TabChanged { tab });
+        for id in moved {
+            self.hub.emit(AppEvent::TabChanged { tab: id });
+        }
         Ok(())
     }
 

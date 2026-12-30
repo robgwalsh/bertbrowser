@@ -1,4 +1,4 @@
-// The preview pane of one tab: the selection turned into something to look at. A text file with syntax
+// The preview pane: the active tab's selection turned into something to look at. A text file with syntax
 // colours, a hex dump, a picture (a GIF plays, with a seek bar), the listing of an archive, a font specimen,
 // a video's poster, a page of a document; or, never blank, the reason there is nothing.
 //
@@ -63,6 +63,10 @@ public:
     ~PreviewPane() override;
 
     // ---- driving it ----
+    // The tab whose selection it shows: the side pane follows the active tab. Whatever is on its way for the
+    // tab before is dropped; the next show() reads the new one.
+    void set_tab(uint64_t tab);
+    uint64_t tab() const { return tab_; }
     // The selection, or the pane's visibility, may have moved: loads if the selection is not what is shown.
     void show();
     // Whether anyone can see it. Hidden, the animation clock stops and the media pauses; shown again,
@@ -124,6 +128,7 @@ private:
 
     struct Request {
         uint64_t generation = 0;
+        uint64_t tab = 0;  // the worker reads this, never tab_ (the UI thread moves that)
         int mode = 0;
         bool debounce = true;
         bool valid = false;

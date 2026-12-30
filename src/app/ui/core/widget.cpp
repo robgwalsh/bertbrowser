@@ -368,6 +368,14 @@ bool UiRoot::mouse_up(Point p, MouseButton b, Mods m) {
     return handled;
 }
 
+// What a tip over `w` would say: its own text, or the nearest ancestor's.
+static std::wstring tip_over(const Widget* w) {
+    for (; w; w = w->parent()) {
+        if (!w->tooltip.empty()) return w->tooltip;
+    }
+    return {};
+}
+
 bool UiRoot::mouse_move(Point p, Mods m) {
     last_pt_ = p;
     if (modal_) {
@@ -387,7 +395,12 @@ bool UiRoot::mouse_move(Point p, Mods m) {
         return false;
     }
     const MouseEvent ev{p, MouseButton::Left, merge(m, mods_), 1};
-    return bubble(target, [&](Widget* w) { return w->flags.enabled && w->on_mouse_move(ev); });
+    // A widget of many parts (a toolbar, the tabs, a tree) says what the part under the pointer is only as it takes
+    // the move, after the hover was announced: announce it again when that changed the text.
+    const std::wstring tip = tip_over(hover_);
+    const bool handled = bubble(target, [&](Widget* w) { return w->flags.enabled && w->on_mouse_move(ev); });
+    if (on_hover_changed && !capture_ && !modal_ && tip_over(hover_) != tip) on_hover_changed(hover_);
+    return handled;
 }
 
 bool UiRoot::mouse_leave() {

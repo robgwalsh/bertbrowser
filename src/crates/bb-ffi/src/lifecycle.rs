@@ -26,10 +26,10 @@ pub extern "C" fn bb_is_unstable() -> bool {
     bb_core::updates::ReleaseChannel::is_unstable(Some(APP_VERSION))
 }
 
-/// What the title-bar icon's tip says about this copy, as JSON: `version` (what this build reports),
+/// What the About dialog says about this copy, as JSON: `version` (what this build reports),
 /// `source` (where it came from, in words), and for a development or local build - whose version
 /// does not change from one build to the next - `built` ("3 min ago") and `location` (the folder the
-/// exe runs from). Built when the tip is shown, never at startup: it reads the install's manifest and
+/// exe runs from). Built when it is asked for, never at startup: it reads the install's manifest and
 /// the exe's date. Free with `bb_str_free`.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn bb_version_json(out_json: *mut BbOwnedStr) -> BbStatus {

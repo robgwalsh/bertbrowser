@@ -136,6 +136,12 @@ void MetadataPane::set_active(bool active) {
     if (active) follow_selection(false);
 }
 
+void MetadataPane::set_tab(uint64_t tab) {
+    if (tab == tab_) return;
+    tab_ = tab;
+    built_.clear();  // the boxes are rebuilt from the other tab's model
+}
+
 void MetadataPane::follow_selection(bool force) {
     if (!active_ && !force) return;
     core::check(bb_metadata_load(core_.app(), tab_, force), "metadata load");

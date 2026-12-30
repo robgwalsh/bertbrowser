@@ -23,51 +23,6 @@ namespace bb::views {
 
 using namespace bb::ui;
 
-namespace {
-
-// The edge of the side pane: a hairline that is also a handle. Dragging it resizes the pane; releasing it
-// is when the width is remembered.
-class SideGrip : public Widget {
-public:
-    SideGrip(std::function<void(float)> resized, std::function<void()> done, std::function<float()> right_edge)
-        : resized_(std::move(resized)), done_(std::move(done)), right_edge_(std::move(right_edge)) {}
-    void paint(PaintContext& pc) override {
-        pc.fill(Rect{bounds.l, bounds.t, bounds.l + 1.0f, bounds.b}, tok::BorderDefault);
-        if (dragging_ || hovered()) pc.fill(Rect{bounds.l, bounds.t, bounds.r, bounds.b}, tok::SplitterHoverBackground);
-    }
-    bool on_mouse_down(const MouseEvent& e) override {
-        if (e.button != MouseButton::Left) return false;
-        dragging_ = true;
-        root()->capture(this);
-        invalidate();
-        return true;
-    }
-    bool on_mouse_move(const MouseEvent& e) override {
-        if (!dragging_) return false;
-        resized_(right_edge_() - e.pt.x);
-        return true;
-    }
-    bool on_mouse_up(const MouseEvent&) override {
-        if (!dragging_) return false;
-        dragging_ = false;
-        root()->release_capture();
-        done_();
-        invalidate();
-        return true;
-    }
-    void on_mouse_enter() override { invalidate(); }
-    void on_mouse_leave() override { invalidate(); }
-    Cursor cursor_at(Point) const override { return Cursor::SizeWE; }
-
-private:
-    std::function<void(float)> resized_;
-    std::function<void()> done_;
-    std::function<float()> right_edge_;
-    bool dragging_ = false;
-};
-
-}  // namespace
-
 // ---- ListAdapter -------------------------------------------------------------------------------------
 
 void ListAdapter::reset(std::shared_ptr<core::Listing> l) {
@@ -210,13 +165,12 @@ TabView::TabView(MainView& main, core::Core& core, uint64_t tab)
     wire_list_events();
 }
 
-// The row of buttons above the list: back, forward, up, refresh, the path, the folder search, and the
-// buttons for flat view and the side pane.
+// The row above the list: back, forward, up, the path, the sort and the folder search. Everything that is about
+// the view rather than the place is on the status bar (MainView::setup_status_tools).
 void TabView::setup_nav_bar() {
     BbApp* app = core_.app();
-    auto nav = std::make_unique<StackPanel>(Orientation::Horizontal, 2.0f);
-    nav->pad = 3;
-    nav->dock = Dock::Top;
+    auto nav = std::make_unique<StackPanel>(Orientation::Horizontal, 1.0f);
+    nav->pad = 2;
     nav->name = "NavBar";
     nav->style.bg = tok::TabActiveBackground;  // the active tab above runs into this row
     nav_ = nav.get();
@@ -231,17 +185,19 @@ void TabView::setup_nav_bar() {
     back_ = button(icons::Back, [this, app] { bb_tab_back(app, tab_); });
     forward_ = button(icons::Forward, [this, app] { bb_tab_forward(app, tab_); });
     up_ = button(icons::Up, [this, app] { bb_tab_up(app, tab_); });
-    refresh_ = button(icons::Refresh, [this, app] { bb_tab_refresh(app, tab_); });
     back_->name = "BackButton";
     forward_->name = "ForwardButton";
     up_->name = "UpButton";
-    refresh_->name = "RefreshButton";
+    auto* line = nav_->emplace<Widget>();
+    line->width = 1;
+    line->style.bg = tok::BorderSubtle;
 
     path_bar_ = nav_->emplace<Panel>();
     path_bar_->flex = 1;
     path_bar_->name = "PathBar";
     crumbs_ = path_bar_->emplace<BreadcrumbBar>();
     crumbs_->name = "Breadcrumb";
+    crumbs_->style.bg = tok::TabActiveBackground;
     crumbs_->on_navigate = [this](const std::wstring& p) { core_.navigate(tab_, p); };
     // An ancestor middle-clicked opens in a pane of its own to the right. Spec: DirectoryTabView.Breadcrumb_PreviewMouseDown.
     crumbs_->on_middle = [app](const std::wstring& p) {
@@ -267,6 +223,9 @@ void TabView::setup_nav_bar() {
     path_->on_cancel = [this] { end_path_edit(); };
     path_->on_blur = [this] { end_path_edit(); };
 
+    sort_mark_ = nav_->emplace<SortMark>();
+    sort_mark_->name = "SortByName";
+    sort_mark_->on_click = [this, app] { bb_tab_set_sort(app, tab_, core::s(L"Name")); };
     // The folder search starts as a button; a click on it opens the box. Spec: DirectoryTabView.xaml (SearchBox).
     search_button_ = nav_->emplace<Button>();
     search_button_->name = "SearchButton";
@@ -278,56 +237,45 @@ void TabView::setup_nav_bar() {
     search_->set_visible(false);
     search_->on_blur = [this] { collapse_search(); };
     search_->name = "SearchBox";
-    search_->width = 280;  // Spec: DirectoryTabView.xaml (Width 280, MinWidth 150)
     search_->placeholder = L"Search this folder";
     search_->on_changed = [this](const std::wstring&) { on_search_changed(false); };
     search_->on_cancel = [this] { search_escape(false); };
     search_->clear_button()->name = "SearchClearButton";
     search_->save_button()->name = "SaveSearchButton";
-    // Flat view, lit while it is on. It comes before the side pane's buttons because it is about the list.
-    // Spec: DirectoryTabView.xaml (FlatViewToggle).
-    flat_button_ = nav_->emplace<Button>();
-    flat_button_->name = "FlatViewToggle";
-    flat_button_->flat = true;
-    flat_button_->icon = &icons::FlatView;
-    flat_button_->on_click = [this] { main_.execute_command(L"view.flat"); };
-    {
-        // Three buttons choose what the right-hand pane shows: nothing, the preview, or the metadata.
-        const char* names[3] = {"SidePaneNone", "SidePanePreview", "SidePaneMetadata"};
-        const char* icons_[3] = {"SidePaneNone", "PreviewPane", "Metadata"};
-        for (int i = 0; i < 3; ++i) {
-            auto* b = nav_->emplace<Button>();
-            b->name = names[i];
-            b->flat = true;
-            b->icon = icons::find(icons_[i]);
-            b->on_click = [this, app, i] { bb_tab_set_side_pane(app, tab_, static_cast<uint32_t>(i)); };
-            side_buttons_[i] = b;
-        }
-    }
+    new_tab_ = button(icons::Add, [this] {
+        main_.activate_tab(tab_);
+        main_.execute_command(L"tab.new");
+    });
+    new_tab_->name = "PaneNewTabButton";
+    close_ = button(icons::Dismiss, [this] { main_.close_tab(tab_); });
+    close_->name = "PaneCloseButton";
+    new_tab_->flags.visible = close_->flags.visible = false;
     add(std::move(nav));
     auto rule = std::make_unique<Widget>();
     rule->name = "NavBarRule";
-    rule->dock = Dock::Top;
-    rule->height = 1;
     rule->style.bg = tok::BorderDefault;
-    add(std::move(rule));
+    nav_rule_ = add(std::move(rule));
+    auto accent = std::make_unique<Widget>();
+    accent->name = "ActivePaneLine";
+    accent->style.bg = tok::TabActiveIndicator;
+    accent->flags.hit_testable = false;
+    accent->flags.visible = false;
+    active_line_ = add(std::move(accent));
     apply_icon_size();
 }
 
 // The activity strip and the two banners under the nav bar.
 void TabView::setup_banners() {
-    // Activity: a listing or a search on its way. A fixed 3px strip either way, so nothing below it moves
-    // when it comes and goes. Spec: DirectoryTabView.xaml (the activity indicator).
+    // Activity: a listing or a search on its way, along the bottom edge of the row above, so nothing moves when
+    // it comes and goes. Spec: DirectoryTabView.xaml (the activity indicator).
     {
         auto strip = std::make_unique<Panel>();
         strip->name = "ActivityStrip";
-        strip->dock = Dock::Top;
-        strip->height = 2;
-        strip->style.bg = tok::TabActiveBackground;  // part of the nav row above, not a band between it and the list
+        strip->flags.hit_testable = false;
         activity_ = strip->emplace<ProgressBar>();
         activity_->name = "ActivityBar";
         activity_->set_visible(false);
-        add(std::move(strip));
+        activity_strip_ = add(std::move(strip));
     }
     // Something true about the listing that it cannot say for itself (a flat view that stopped at its
     // ceiling). Not an error: the error banner below is for those. Spec: DirectoryTabView.xaml (NoticeBanner).
@@ -399,45 +347,12 @@ void TabView::setup_banners() {
     banner_panel_ = add(std::move(banner));
 }
 
-// The side pane at the right, and the list and tile views beside it.
+// The list and tile views (the side pane is the window's, beside every pane).
 void TabView::setup_body() {
-    BbApp* app = core_.app();
     auto body = std::make_unique<DockPanel>();
     body->dock = Dock::Fill;
     body_ = add(std::move(body));
-    // The side pane sits at the right, shown for the preview and the metadata choices. Its left edge is a
-    // grip: dragged, it resizes the pane, and the width it ends on is the one new tabs start from.
-    {
-        double saved = 0;
-        BbOwnedStr o{};
-        if (bb_settings_get(app, core::s(L"previewPaneWidth"), &o) == BB_OK) saved = _wtof(core::take(o).c_str());
-        if (saved > 0) side_width_ = static_cast<float>(std::clamp(saved, 180.0, 1200.0));
-    }
-    auto* side = body_->emplace<DockPanel>();
-    side->name = "SidePane";
-    side->dock = Dock::Right;
-    side->width = side_width_;
-    side->style.bg = tok::SurfaceBackground;
-    side->set_visible(false);
-    side_pane_ = side;
-    {
-        auto* grip = side->emplace<SideGrip>(
-            [this](float wanted) {
-                side_width_ = std::clamp(wanted, 180.0f, std::max(180.0f, body_->bounds.width() * 0.9f));
-                side_pane_->width = side_width_;
-                body_->request_layout();
-            },
-            [this, app] {
-                char buf[32];
-                snprintf(buf, sizeof(buf), "%.0f", side_width_);
-                bb_settings_set(app, core::s(L"previewPaneWidth"), core::s(core::wide(buf)));
-            },
-            [this] { return side_pane_->bounds.r; });
-        grip->name = "SideGrip";
-        grip->dock = Dock::Left;
-        grip->width = 5;
-    }
-    view_area_ = body_->emplace<Panel>();
+        view_area_ = body_->emplace<Panel>();
     view_area_->dock = Dock::Fill;
     list_ = view_area_->emplace<ListView>();
     list_->name = "FileListView";
@@ -455,6 +370,7 @@ void TabView::setup_body() {
 void TabView::wire_list_events() {
     BbApp* app = core_.app();
     list_->on_header_menu = [this](Point p) { open_context(p, true); };
+    list_->on_first_column_moved = [this] { place_nav(); };
     list_->on_drag_start = [this](MouseButton b) {
         if (FileDrag* d = main_.file_drag()) d->start(tab_, b);
     };
@@ -483,6 +399,7 @@ void TabView::wire_list_events() {
             if (std::fabs(c.width - info.width) >= 0.5f) widths.push_back({info.id, c.width});
         }
         bb_columns_do(app, tab_, core::s(L"order"), core::s(order));
+        request_layout();  // the path may fit the header now, or no longer
         for (const auto& [id, w] : widths) bb_columns_do(app, tab_, core::s(L"width"), core::s(id + L" " + std::to_wstring(static_cast<int>(std::lround(w)))));
     };
     list_->on_activate = [this](size_t row) { open_row(row); };
@@ -578,22 +495,100 @@ void TabView::sync_columns() {
         out.push_back(std::move(c));
     }
     list_->set_columns(std::move(out));
+    request_layout();
 }
 
-TabView::~TabView() {
-    thumbs_.reset();
-    // Gone before its pane: the pane's worker posts here, and a full-screen video lent to the window comes home.
-    if (preview_) preview_->set_active(false);
+// ---- the row above the files, in the header or on its own ----
+
+void SortMark::paint(PaintContext& pc) {
+    if (hovered() && flags.enabled) pc.fill(bounds, tok::ToolbarHoverBackground);
+    const float cx = std::floor((bounds.l + bounds.r) / 2), cy = std::floor((bounds.t + bounds.b) / 2);
+    const float base = ascending ? cy + 2.0f : cy - 2.0f, apex = ascending ? cy - 2.0f : cy + 2.0f;
+    const Token fg = sorted || hovered() ? tok::ListHeaderForeground : tok::TextDisabled;
+    pc.line({cx - 4, base}, {cx, apex}, fg);
+    pc.line({cx, apex}, {cx + 4, base}, fg);
 }
 
-// The file list keeps at least a tenth of the pane; the remembered width is untouched, so a wider window gives it back.
-void TabView::arrange(Rect r) {
-    if (side_pane_) {
-        const float total = r.width();
-        side_pane_->width = std::min(side_width_, std::max(180.0f, total * 0.9f));
+float TabView::nav_height() { return ui::icon_metrics().height(); }
+
+// Decided from the width alone (as if the scroll bar were there), so it does not move with the rows.
+bool TabView::path_fits_header(float total) const {
+    const auto& cols = list_->columns();
+    if (tiles_on_ || cols.empty() || columns_.empty() || columns_[0].id != L"Name" || cols[0].id != 0) return false;
+    float others = ScrollBar::kThickness + ListView::kFillGutter;
+    for (size_t i = 1; i < cols.size(); ++i) others += cols[i].width;
+    if (new_tab_->flags.visible) others += new_tab_->width + close_->width;
+    return total - others >= ListView::kFillMin;
+}
+
+void TabView::set_alone(bool alone, bool pane_active) {
+    new_tab_->set_visible(alone);
+    close_->set_visible(alone);
+    active_line_->set_visible(alone && pane_active);
+}
+
+Size TabView::measure(Size avail) {
+    for (auto& c : children()) {
+        if (c->flags.visible) c->measure_tree(avail);
     }
-    DockPanel::arrange(r);
+    return fixed_or(avail);
 }
+
+void TabView::arrange(Rect r) {
+    bounds = r;
+    const float h = nav_height();
+    nav_in_header_ = path_fits_header(r.width());
+    nav_rule_->flags.visible = !nav_in_header_;  // not set_visible, which asks for the layout this is
+    sort_mark_->flags.visible = nav_in_header_;
+    list_->fill_column = nav_in_header_ ? 0 : -1;
+    list_->header_height = nav_in_header_ ? h : 26.0f;
+    list_->header_bg = nav_in_header_ ? tok::TabActiveBackground : tok::ListHeaderBackground;
+    float y = r.t + h;
+    const float top = y;
+    for (Widget* banner : {notice_panel_, pick_panel_, banner_panel_}) {
+        if (!banner->flags.visible) continue;
+        const float bh = banner->measure_tree({r.width(), kInf}).h;
+        banner->arrange(Rect{r.l, y, r.r, y + bh});
+        y += bh;
+    }
+    // In the header, the banners stand between it and the first row, in room the list keeps for them.
+    list_->header_gap = nav_in_header_ ? y - top : 0.0f;
+    body_->measure_tree({r.width(), std::max(0.0f, r.b - y)});
+    body_->arrange(Rect{r.l, nav_in_header_ ? r.t : y, r.r, r.b});
+    nav_rule_->arrange(Rect{r.l, r.t + h - 1, r.r, r.t + h});  // where the header draws its own
+    active_line_->arrange(Rect{r.l, r.t, r.r, r.t + 2});
+    activity_strip_->measure_tree({r.width(), 2});
+    activity_strip_->arrange(Rect{r.l, r.t + h - 3, r.r, r.t + h - 1});
+    place_nav();
+}
+
+void TabView::place_nav() {
+    if (bounds.empty()) return;
+    // Short of the column's edge, which is its gripper, and of the rule under the row.
+    const float right = nav_in_header_ ? std::min(bounds.r, list_->column_header_rect(0).r - 4) : bounds.r;
+    const Rect r{bounds.l, bounds.t, std::max(bounds.l, right), bounds.t + nav_height() - 1};
+    search_->width = std::clamp(r.width() * 0.45f, 110.0f, 280.0f);
+    nav_->measure_tree({r.width(), r.height()});
+    nav_->arrange(r);
+    nav_->invalidate();
+}
+
+void TabView::paint_children(PaintContext& pc) {
+    body_->paint_tree(pc);
+    for (auto& c : children()) {
+        if (c.get() != body_) c->paint_tree(pc);
+    }
+}
+
+Widget* TabView::hit_test(Point p) {
+    if (!flags.visible || !bounds.contains(p)) return nullptr;
+    for (auto& c : children()) {  // the body is last
+        if (Widget* w = c->hit_test(p)) return w;
+    }
+    return this;
+}
+
+TabView::~TabView() { thumbs_.reset(); }
 
 Edit* TabView::global_search_box() const { return main_.title_search(); }
 

@@ -176,7 +176,7 @@ void PopupLayer::on_timer(int id) {
         }
         if (tip_target_ && root()->hovered() && tip_target_->is_ancestor_of(root()->hovered())) {
             if (tip_target_->has_rich_tip()) show_rich_tip(tip_target_, root()->pointer());
-            else show_tip(tip_target_->tooltip, root()->pointer());
+            else show_tip(tip_target_->tooltip, root()->pointer(), tip_target_);
         }
     }
 }
@@ -197,13 +197,21 @@ void PopupLayer::hover_changed(Widget* w) {
     }
 }
 
-void PopupLayer::show_tip(const std::wstring& text, Point p) {
+// Where a tip hangs from: under the pointer or, with no room there, above it. Above a button it clears the whole
+// button (one on the status bar would be half covered by its own tip); a tall owner, such as a list, is not cleared.
+static Rect tip_anchor(const Widget* owner, Point p) {
+    constexpr float kButtonLike = 40.0f;
+    const bool clear = owner && owner->bounds.height() <= kButtonLike;
+    return {p.x, clear ? std::min(p.y, owner->bounds.t - 2) : p.y, p.x + 1, p.y + 20};
+}
+
+void PopupLayer::show_tip(const std::wstring& text, Point p, const Widget* owner) {
     hide_tip();
     if (text.empty()) return;
     auto bubble = std::make_unique<TooltipBubble>(res_, text);
     const Size sz = bubble->natural_size();
     tip_text_ = text;
-    tip_rect_ = place_popup(sz, Rect{p.x, p.y, p.x + 1, p.y + 20}, PopupSide::Below, work_area());
+    tip_rect_ = place_popup(sz, tip_anchor(owner, p), PopupSide::Below, work_area());
     tip_ = show(std::move(bubble), tip_rect_);
 }
 
@@ -216,7 +224,7 @@ void PopupLayer::show_rich_tip(Widget* owner, Point p, Size at_least) {
     tip_text_.clear();
     rich_owner_ = owner;
     tip_pointer_ = p;
-    tip_rect_ = place_popup(sz, Rect{p.x, p.y, p.x + 1, p.y + 20}, PopupSide::Below, work_area());
+    tip_rect_ = place_popup(sz, tip_anchor(owner, p), PopupSide::Below, work_area());
     tip_ = show(std::move(content), tip_rect_);
 }
 
@@ -224,7 +232,7 @@ void PopupLayer::show_tip_for(Widget* w) {
     if (!w) return;
     const Point p{(w->bounds.l + w->bounds.r) / 2, w->bounds.b - 10};
     if (w->has_rich_tip()) show_rich_tip(w, p);
-    else show_tip(w->tooltip, p);
+    else show_tip(w->tooltip, p, w);
 }
 
 void PopupLayer::refresh_tip(Widget* owner) {

@@ -160,7 +160,7 @@ pub unsafe extern "C" fn bb_tab_set_thumbnail_scale(
     guard(|| Ok(app_of(app)?.app.set_thumbnail_scale(TabId(tab), scale)?))
 }
 
-/// 0 none, 1 preview, 2 metadata.
+/// Two switches: 1 the preview, 2 the metadata, 3 both, 0 neither.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn bb_tab_set_side_pane(app: *mut BbApp, tab: u64, pane: u32) -> BbStatus {
     guard(|| {
@@ -232,7 +232,7 @@ pub struct BbTabState {
     /// The error is a locked archive: the banner offers Unlock.
     pub is_archive_locked: bool,
     pub has_error: bool,
-    /// 0 none, 1 preview, 2 metadata.
+    /// Two switches: 1 the preview, 2 the metadata, 3 both, 0 neither.
     pub side_pane: u32,
     pub thumbnail_scale: f64,
     /// The preview pane's mode (0 auto, 1 raw, 2 hex) and its two per-tab switches (wrap, 100%).

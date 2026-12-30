@@ -80,49 +80,7 @@ void TabView::sync_view_mode(const BbTabState& st) {
             else list_->reveal_cursor_when_arranged(cursor);
         }
     }
-    view_area_->request_layout();
-}
-
-PreviewPane* TabView::ensure_preview() {
-    if (preview_) return preview_;
-    preview_ = side_pane_->emplace<PreviewPane>(core_, tab_, main_.window().hwnd());
-    preview_->on_fit_width = [this] { fit_side_width(); };
-    preview_->on_next_media = [this] { select_next_media(); };
-    preview_->on_context_menu = [this](MenuItems items, Point at) { main_.show_context_menu(std::move(items), at); };
-    preview_->on_full_screen = [this](bool on) { main_.window().set_full_screen(on); };
-    return preview_;
-}
-
-MetadataPane* TabView::ensure_metadata() {
-    if (metadata_) return metadata_;
-    metadata_ = side_pane_->emplace<MetadataPane>(core_, tab_, &main_.shell_icons());
-    return metadata_;
-}
-
-void TabView::sync_side_pane(const BbTabState& st) {
-    side_mode_ = static_cast<int>(st.side_pane);
-    side_pane_->set_visible(side_mode_ != 0);
-    for (int i = 0; i < 3; ++i) side_buttons_[i]->primary = i == side_mode_;
-    flat_button_->primary = st.is_flat_view;  // the mode, not the listing. Spec: DirectoryTabView.xaml (IsFlatView)
-
-    // Built the first time it is shown, not declared with the tab: most tabs never show one.
-    if (side_mode_ == 1) ensure_preview();
-    if (side_mode_ == 2) ensure_metadata();
-    if (preview_) preview_->set_visible(side_mode_ == 1);
-    if (metadata_) metadata_->set_visible(side_mode_ == 2);
-    if (preview_) {
-        preview_->set_active(side_mode_ == 1);
-        if (side_mode_ == 1) {
-            preview_->apply_view_state(static_cast<int>(st.preview_mode), st.preview_wrap, st.preview_fit);
-            preview_->show();
-        }
-    }
-    if (metadata_) {
-        metadata_->set_active(side_mode_ == 2);
-        if (side_mode_ == 2) metadata_->follow_selection(false);
-    }
-    // What the commands that act on a playing video ask before they say yes.
-    bb_ui_set_flag(core_.app(), core::s(L"previewHasMedia"), preview_ && side_mode_ == 1 && preview_->state_name() == "media");
+    request_layout();
 }
 
 // One folder selected in the active tab is shown in the folder tree, without going there; never while a marquee
@@ -142,14 +100,6 @@ void TabView::mirror_selection_to_tree() {
     main_.reveal_in_tree(path);
 }
 
-void TabView::fit_side_width() {
-    if (!preview_) return;
-    const float wanted = preview_->desired_width() + 16.0f;
-    side_width_ = std::clamp(wanted, 180.0f, std::max(180.0f, body_->bounds.width() * 0.9f));
-    side_pane_->width = side_width_;
-    body_->request_layout();
-}
-
 void TabView::select_next_media() {
     int64_t row = -1;
     if (bb_preview_next_media(core_.app(), tab_, &row) != BB_OK || row < 0) return;
@@ -158,7 +108,7 @@ void TabView::select_next_media() {
     if (!listing || !listing->row(static_cast<size_t>(row), r)) return;
     // The file that arrives is the one that plays: a path, not a flag, so a selection the user makes in the
     // meantime is never auto-played.
-    if (preview_) preview_->play_when_loaded(core::w(r.full_path));
+    if (PreviewPane* p = main_.side_pane()->preview()) p->play_when_loaded(core::w(r.full_path));
     reveal_row(static_cast<size_t>(row));
 }
 
@@ -190,22 +140,13 @@ void TabView::refresh_tooltips() {
     back_->tooltip = gesture_tip(app, L"Back", L"nav.back");
     forward_->tooltip = gesture_tip(app, L"Forward", L"nav.forward");
     up_->tooltip = gesture_tip(app, L"Up", L"nav.up");
-    refresh_->tooltip = gesture_tip(app, L"Refresh", L"nav.refresh");
+    sort_mark_->tooltip = L"Sort by name";
+    new_tab_->tooltip = gesture_tip(app, L"New tab in this pane", L"tab.new");
+    close_->tooltip = gesture_tip(app, L"Close this pane", L"tab.close");
     search_->tooltip = gesture_tip(app, L"Search this folder and everything under it", L"search.folder",
                                    L". Filters: ext: size: dm: path: is: re: in: content:, plus OR and !");
     search_button_->tooltip = search_->tooltip;
     search_->glyph()->tooltip = filters_tip();
-    static const wchar_t* ids[3] = {L"view.side-none", L"view.preview", L"view.metadata"};
-    static const wchar_t* names[3] = {L"No side pane", L"Preview pane", L"Metadata pane"};
-    for (int i = 0; i < 3; ++i) {
-        BbOwnedStr o{};
-        std::wstring gesture;
-        if (bb_keymap_gesture(core_.app(), core::s(ids[i]), &o) == BB_OK) gesture = core::take(o);
-        side_buttons_[i]->tooltip = names[i] + (gesture.empty() ? std::wstring() : L" (" + gesture + L")");
-    }
-    BbOwnedStr o{};
-    const std::wstring flat = bb_keymap_gesture(core_.app(), core::s(L"view.flat"), &o) == BB_OK ? core::take(o) : std::wstring();
-    flat_button_->tooltip = L"Flat view — everything under this folder" + (flat.empty() ? std::wstring() : L" (" + flat + L")");
 }
 
 void TabView::open_context(Point p, bool header, bool background) {
@@ -342,8 +283,11 @@ void TabView::reload_state() {
     for (size_t i = 0; i < columns_.size(); ++i) {
         if (columns_[i].id == sort) list_->set_sort(static_cast<int>(i), !st.sort_descending);
     }
+    sort_mark_->sorted = sort == L"Name";
+    sort_mark_->ascending = !sort_mark_->sorted || !st.sort_descending;
+    sort_mark_->invalidate();
     sync_view_mode(st);
-    sync_side_pane(st);
+    if (main_.active_tab() == tab_) main_.sync_side_pane();
     refresh_tooltips();
     apply_reveal(st);
     list_->invalidate();
@@ -393,13 +337,11 @@ void TabView::collapse_search() {
 
 void TabView::apply_icon_size() {
     const ui::IconMetrics m = ui::icon_metrics();
-    nav_->height = m.bar + 4;  // the buttons keep 2 DIPs of air above and below, inside the row's own 4 of padding
-    for (Button* b : {back_, forward_, up_, refresh_, search_button_, flat_button_, side_buttons_[0], side_buttons_[1], side_buttons_[2]}) {
-        b->width = m.button;
-        b->height = m.height();
+    for (Button* b : {back_, forward_, up_, search_button_, new_tab_, close_, static_cast<Button*>(sort_mark_)}) {
+        b->width = b == sort_mark_ ? 22.0f : m.button - 4;
         b->icon_px = m.icon;
     }
-    nav_->request_layout();
+    request_layout();
 }
 
 SearchField::SearchField(std::function<void()> clear, std::function<void()> save) : Edit(false) {

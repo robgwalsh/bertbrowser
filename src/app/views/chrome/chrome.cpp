@@ -75,9 +75,7 @@ void TitleBar::arrange(Rect r) {
     bounds = r;
     float right = r.r;
     for (auto it = children().rbegin(); it != children().rend(); ++it) {
-        if (it->get() == left || it->get() == middle || it->get() == after || it->get() == center || it->get() == app_icon ||
-            it->get() == trailing)
-            continue;
+        if (!dynamic_cast<CaptionButton*>(it->get())) continue;
         const float w = (*it)->width > 0 ? (*it)->width : 46.0f;
         (*it)->arrange(Rect{right - w, r.t, right, r.b});
         right -= w;
@@ -94,41 +92,56 @@ void TitleBar::arrange(Rect r) {
         const float t = r.t + std::floor((r.height() - h) / 2);
         return Rect{l, t, rr, t + h};
     };
-    float x = r.l + 8;
-    if (app_icon && app_icon->flags.visible) {
-        constexpr float kIcon = 16.0f;
-        const float t = r.t + (r.height() - kIcon) / 2;
-        app_icon->arrange(Rect{x, t, x + kIcon, t + kIcon});
-        x += kIcon + 6;
-    }
+    float x = r.l;  // the menu button has the very corner
     if (left) {
         const float w = left->measure_tree({kInf, r.height()}).w;
         left->arrange(Rect{x, r.t, x + w, r.b});
-        x += w + 4;
+        x += (left_slot > 0 ? left_slot : w) + 4;
     }
+    constexpr float kDrag = 40.0f;  // always some bare caption to move the window by
     const float after_w = after && after->flags.visible ? after->measure_tree({kInf, r.height()}).w : 0.0f;
     const float after_part = after_w > 0 ? after_w + 6 : 0.0f;
     const float mid_natural = middle ? middle->measure_tree({kInf, r.height()}).w : 0.0f;
-    // `center` sits in the middle of the whole bar when that leaves the toolbar its room; otherwise it moves
-    // right, and only once it is down to its narrowest does the toolbar start to give way (into its overflow).
-    float limit = right - 4;  // where the toolbar and the switchers must end
-    if (center && center->flags.visible) {
-        constexpr float kNarrowest = 160.0f;
-        const float natural = center->measure_tree({kInf, r.height()}).w;
-        float l = std::max((r.l + r.r) / 2 - natural / 2, x + mid_natural + after_part + 8);
-        if (right - 8 - l < kNarrowest) l = std::max(x + 8, right - 8 - std::min(natural, kNarrowest));
-        const float cr = std::min(l + natural, right - 8);
-        center->arrange(centred_rows(center, l, std::max(l, cr)));
+    const float strip = tabs ? tabs->natural_width() : 0.0f;
+    // The search gives way first, then the tabs scroll and the toolbar goes into its overflow.
+    float limit = right - 4;
+    if (search && search->flags.visible) {
+        const float before = tabs ? std::max(x + mid_natural + after_part, pane_left) + strip : x + mid_natural + after_part;
+        if (fit_search) fit_search(right - 8 - before - kDrag);
+        const float l = right - 8 - search->measure_tree({kInf, r.height()}).w;
+        search->arrange(centred_rows(search, l, right - 8));
         limit = l - 8;
     }
-    // `after` sits right after what `middle` needs, and `middle` gives way first when the bar is short.
-    const float room = std::max(0.0f, limit - x - after_part);
-    const float mid_w = after_w > 0 || (center && center->flags.visible) ? std::min(room, mid_natural) : room;
+    // Beside tabs the toolbar has what they leave, and at least the room over the sidebar or a third of the bar.
+    const float share = tabs ? std::max({pane_left - 4, limit - kDrag - strip, x + (limit - x) / 3}) : limit;
+    const float room = std::max(0.0f, share - x - after_part);
+    const float mid_w = std::min(room, mid_natural);
     if (middle) middle->arrange(Rect{x, r.t, x + mid_w, r.b});
-    if (after && after->flags.visible) {
-        const float ax = x + mid_w + 6;
+    x += mid_w;
+    if (after_w > 0) {
+        const float ax = x + 6;
         after->arrange(centred_rows(after, ax, std::min(ax + after_w, limit)));
+        x = ax + after_w;
     }
+    if (tabs) {
+        const float l = std::max(x, pane_left);
+        tabs->arrange(Rect{l, r.t, std::max(l + 60, std::min(l + strip, limit - kDrag)), r.b});
+    }
+}
+
+void TitleBar::paint_children(PaintContext& pc) {
+    for (auto& c : children()) {
+        if (c.get() != left) c->paint_tree(pc);
+    }
+    if (left) left->paint_tree(pc);
+}
+
+Widget* TitleBar::hit_test(Point p) {
+    if (left && flags.visible && bounds.contains(p)) {
+        if (Widget* w = left->hit_test(p)) return w;
+    }
+    if (tabs && tabs->bounds.contains(p) && tabs_live && !tabs_live()) return this;
+    return Widget::hit_test(p);
 }
 
 void TitleBar::paint(PaintContext& pc) {
@@ -154,6 +167,36 @@ gfx::FontSpec status_font() {
     return font;
 }
 }  // namespace
+
+StatusButton::StatusButton(const IconData& i) {
+    icon = &i;
+    flat = true;
+    icon_px = 15.0f;
+    flags.focusable = false;  // as the toolbar's: a view switch must not take the keyboard from the list
+    flags.tab_stop = false;
+}
+
+void StatusButton::paint(PaintContext& pc) {
+    if (hovered() && flags.enabled) pc.fill(bounds, tok::StatusBarHoverBackground);
+    const Rect at = Rect::xywh(bounds.l + (bounds.width() - icon_px) / 2, bounds.t + (bounds.height() - icon_px) / 2, icon_px, icon_px);
+    ui::Icon::draw(pc, *icon, at, primary ? tok::StatusBarForeground : tok::StatusBarMutedForeground, geo_, gen_);
+    // On: full strength and underlined, so it does not rest on a shade alone.
+    if (primary) pc.fill(Rect{bounds.l + 4, bounds.b - 2, bounds.r - 4, bounds.b}, tok::StatusBarForeground);
+}
+
+StatusButton* StatusBar::add_button(const char* id, const IconData& icon, bool gap, std::function<void()> click) {
+    auto* b = emplace<StatusButton>(icon);
+    b->name = id;
+    b->on_click = std::move(click);
+    tools_.push_back({b, gap});
+    return b;
+}
+
+float StatusBar::tools_width() const {
+    float w = 0;
+    for (const Tool& t : tools_) w += kTool + (t.gap ? kToolGap : 0.0f);
+    return w;
+}
 
 StatusBar::StatusBar() {
     height = kHeight;
@@ -193,10 +236,17 @@ void StatusBar::set_scale(double scale) {
 
 void StatusBar::arrange(Rect r) {
     bounds = r;
-    slider_->arrange(Rect{r.r - 10 - kSlider, r.t, r.r - 10, r.b});
+    const float tools = r.r - 6 - tools_width();
+    float x = tools;
+    for (const Tool& t : tools_) {
+        if (t.gap) x += kToolGap;
+        t.button->arrange(Rect{x, r.t, x + kTool, r.b});
+        x += kTool;
+    }
+    slider_->arrange(Rect{tools - 8 - kSlider, r.t, tools - 8, r.b});
 }
 
-float StatusBar::right_edge() const { return bounds.r - 10 - kSlider - kSliderIcon - 10; }
+float StatusBar::right_edge() const { return bounds.r - 6 - tools_width() - 8 - kSlider - kSliderIcon - 10; }
 
 Rect StatusBar::undo_rect() const {
     if (undo_.empty()) return {};
@@ -259,6 +309,11 @@ void StatusBar::paint(PaintContext& pc) {
     }
     const Rect icon = Rect::xywh(slider_->bounds.l - kSliderIcon, bounds.t + (bounds.height() - 13) / 2, 13, 13);
     ui::Icon::draw(pc, icons::DetailsList, icon, tok::StatusBarMutedForeground, icon_geo_, icon_gen_);
+    for (const Tool& t : tools_) {
+        if (!t.gap) continue;
+        const float gx = t.button->bounds.l - std::floor(kToolGap / 2) - 0.5f;
+        pc.line({gx, bounds.t + 6}, {gx, bounds.b - 6}, tok::StatusBarMutedForeground);
+    }
 }
 
 float StatusBar::right_split() const {
@@ -307,15 +362,12 @@ TabStrip::TabStrip() {
         auto* b = emplace<Button>();
         b->name = id;
         b->icon = &icon;
-        b->style.bg = tok::TabStripBackground;
-        b->style.border = tok::TabStripBackground;
+        b->flat = true;
         b->flags.tab_stop = false;
         b->on_click = std::move(click);
         return b;
     };
     new_tab_ = make("NewTabButton", icons::Add, [this] { if (on_new_tab) on_new_tab(); });
-    split_right_ = make("SplitRightButton", icons::SplitRight, [this] { if (on_split) on_split(true); });
-    split_below_ = make("SplitBelowButton", icons::SplitBelow, [this] { if (on_split) on_split(false); });
 }
 
 void TabStrip::sync_bar() {
@@ -333,12 +385,10 @@ void TabStrip::arrange(Rect r) {
     const float x = tabs_right() + 3;
     const float t = r.t + (r.height() - 24.0f) / 2 + 1;
     new_tab_->arrange(Rect::xywh(x, t, 24, 24));
-    split_right_->arrange(Rect::xywh(x + 35, t, 24, 24));
-    split_below_->arrange(Rect::xywh(x + 61, t, 24, 24));
 }
 
 void TabStrip::paint(PaintContext& pc) {
-    pc.fill(bounds, tok::TabStripBackground);
+    if (!in_title) pc.fill(bounds, tok::TabStripBackground);
     pc.clip(Rect{bounds.l, bounds.t, tabs_right(), bounds.b});
     paint_tabs(pc);
     if (drag_gap_ >= 0 && !tabs_.empty()) {
@@ -348,8 +398,6 @@ void TabStrip::paint(PaintContext& pc) {
     }
     pc.unclip();
     h_.paint(pc);
-    const float rule = new_tab_->bounds.r + 5.5f;
-    pc.line({rule, bounds.t + 8}, {rule, bounds.b - 8}, tok::BorderSubtle);
     // The rule under the strip stops at the active tab, so that tab runs straight into the page below it.
     float gap_l = bounds.l, gap_r = bounds.l;
     for (size_t i = 0; i < tabs_.size(); ++i) {
@@ -650,7 +698,7 @@ size_t BreadcrumbBar::seg_at(Point p) const {
 
 void BreadcrumbBar::paint(PaintContext& pc) {
     if (!laid_out_) lay_out();
-    pc.fill(bounds, tok::InputBackground);
+    pc.fill(bounds, style.bg != gfx::kNoToken ? style.bg : tok::InputBackground);
     if (focused()) pc.stroke(bounds, tok::InputBorder);  // an edge only while it is the selected field
     if (more_left_) pc.text(L"\u2026", Rect{bounds.l + 6, bounds.t, bounds.l + 20, bounds.b}, gfx::FontSpec{}, tok::TextMuted);
     if (more_right_ && !segs_.empty()) {

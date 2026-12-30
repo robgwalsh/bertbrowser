@@ -22,6 +22,7 @@
 #include "views/panes/preview_pane.h"
 #include "views/shell/thumbs.h"
 #include "views/shell/shell_icons.h"
+#include "views/main/side_pane.h"
 #include "views/main/sidebar.h"
 #include "views/bridge/core.h"
 #include "views/bridge/json.h"
@@ -144,14 +145,23 @@ private:
     ui::Button* save_ = nullptr;
 };
 
-// One tab: navigation row, path, search, the details list, the message over an empty folder.
+// "Sort by name", in the Name column's header beside the path that has taken its caption's place: the arrow the
+// other headers draw, faint while another column sorts.
+class SortMark : public ui::Button {
+public:
+    SortMark() { flat = true; }
+    bool sorted = false, ascending = true;
+    void paint(ui::PaintContext& pc) override;
+};
+
+// One tab: navigation row, path, search, the details list, the message over an empty folder. The preview and
+// metadata are not the tab's: one SidePane beside every pane follows the active tab.
 class TabView : public ui::DockPanel {
 public:
     static std::wstring filters_tip();
     void mirror_selection_to_tree();
     TabView(MainView& main, core::Core& core, uint64_t tab);
     ~TabView() override;
-    void arrange(ui::Rect r) override;
 
     uint64_t tab() const { return tab_; }
     ui::ListView* list() const { return list_; }
@@ -193,7 +203,19 @@ public:
     // Whether a right-click on the header strip past the last column would open the column menu.
     bool header_opens_column_menu() const { return static_cast<bool>(list_->on_header_menu); }
     void refresh_tooltips();
-    ui::Button* side_button(int which) const { return side_buttons_[which]; }
+
+    // The row above the files is one with the column headers whenever it can be: the path stands in the Name
+    // column's header cell, which is given the room the other columns leave. With Name moved, no room for a path
+    // beside the other columns, or tiles on show, the row stands above on its own.
+    ui::Size measure(ui::Size avail) override;
+    void arrange(ui::Rect r) override;
+    // The row lies over the list's header, so it is painted after the body and asked before it.
+    void paint_children(ui::PaintContext& pc) override;
+    ui::Widget* hit_test(ui::Point p) override;
+    static float nav_height();
+    // The only tab of one pane among several: the pane shows no tab strip, so its new-tab and close buttons and
+    // the accent that says which pane is active are on this row instead.
+    void set_alone(bool alone, bool pane_active);
     void drain_thumbnails();
     // A phone's thumbnail landed in the core's cache: the tiles still waiting ask again.
     void device_thumbnails_ready() {
@@ -203,17 +225,8 @@ public:
     void set_thumbnail_source(ThumbSource s);
     const std::wstring& path_text() const { return path_text_; }
 
-    // ---- the side pane ----
-    // Null until the pane has been shown once: both are built on first show, not with the tab.
-    PreviewPane* preview() const { return preview_; }
-    MetadataPane* metadata() const { return metadata_; }
-    PreviewPane* ensure_preview();
-    MetadataPane* ensure_metadata();
-    // Widens the side pane to fit what the preview holds, or as far as the tab allows.
-    void fit_side_width();
-    // Selects what plays next in the list, and plays it when it arrives.
+    // Selects what plays next in the list, and the side pane's preview plays it when it arrives.
     void select_next_media();
-    bool side_pending() const { return preview_ && preview_->pending(); }
 
 private:
     // The constructor's parts, in the order it runs them.
@@ -225,7 +238,8 @@ private:
     void end_path_edit();
     void sync_columns();
     void sync_view_mode(const BbTabState& st);
-    void sync_side_pane(const BbTabState& st);
+    bool path_fits_header(float total) const;
+    void place_nav();
     void on_search_changed(bool global);
     // Explorer-style type-to-select: a letter jumps to (and, repeated, cycles through) the names starting
     // with it; letters typed in quick succession match a longer prefix. `typed` is everything typed inside
@@ -257,9 +271,13 @@ private:
     uint64_t tab_;
     ListAdapter adapter_;
     ui::StackPanel* nav_ = nullptr;
-    ui::Button *back_ = nullptr, *forward_ = nullptr, *up_ = nullptr, *refresh_ = nullptr;
-    ui::Button* side_buttons_[3] = {nullptr, nullptr, nullptr};
-    ui::Button* flat_button_ = nullptr;
+    ui::Widget* nav_rule_ = nullptr;
+    ui::Widget* activity_strip_ = nullptr;
+    SortMark* sort_mark_ = nullptr;
+    ui::Button *new_tab_ = nullptr, *close_ = nullptr;
+    ui::Widget* active_line_ = nullptr;
+    bool nav_in_header_ = false;
+    ui::Button *back_ = nullptr, *forward_ = nullptr, *up_ = nullptr;
     ui::Button* search_button_ = nullptr;
     ui::Panel* path_bar_ = nullptr;
     BreadcrumbBar* crumbs_ = nullptr;
@@ -274,11 +292,6 @@ private:
     ui::TileView* tiles_ = nullptr;
     std::unique_ptr<ThumbnailService> thumbs_;
     ThumbSource thumb_source_ = ThumbSource::Shell;
-    ui::DockPanel* side_pane_ = nullptr;
-    PreviewPane* preview_ = nullptr;
-    MetadataPane* metadata_ = nullptr;
-    int side_mode_ = 0;
-    float side_width_ = 360.0f;
     bool tiles_on_ = false;
     Overlay* empty_ = nullptr;
     std::vector<core::ColumnInfo> columns_;
@@ -327,6 +340,12 @@ public:
     uint64_t active_pane() const { return active_pane_; }
     TabView* tab_view(uint64_t tab);
     TabView* active_view() { return tab_view(active_tab_); }
+    // The one preview / metadata column, right of every pane. It shows the active tab's selection.
+    SidePane* side_pane() const { return side_; }
+    // Brings the side pane in step with the active tab (it changed, or its state moved).
+    void sync_side_pane();
+    // Where the panes start: the title bar's tabs start there too.
+    void set_pane_left(float x);
     // The active tab has finished loading and its view holds the rows that came of it.
     bool listing_in_view();
     // Takes in what the core has posted until the listing is in view, for at most this long: called before
@@ -649,11 +668,18 @@ private:
     std::wstring dialog_kind_;
     std::unique_ptr<ui::MenuItems> floating_menu_;
     StatusBar* status_ = nullptr;
+    // The status bar's view buttons: what they show is the active tab's.
+    void setup_status_tools();
+    StatusButton *split_right_tool_ = nullptr, *split_below_tool_ = nullptr;
+    StatusButton *hidden_tool_ = nullptr, *flat_tool_ = nullptr, *preview_tool_ = nullptr, *metadata_tool_ = nullptr;
+    ui::Widget* tree_head_ = nullptr;
+    void sync_tree_head();
     ui::Splitter* main_split_ = nullptr;
     ui::TreeView* tree_ = nullptr;
     std::unique_ptr<ShellIcons> icons_;
     std::unique_ptr<FolderTreeProvider> tree_provider_;
     ui::Panel* pane_host_ = nullptr;
+    SidePane* side_ = nullptr;
     ui::Widget* layout_root_ = nullptr;
     std::string layout_sig_;
     std::unordered_map<uint64_t, std::unique_ptr<TabView>> parked_;  // tabs not on screen

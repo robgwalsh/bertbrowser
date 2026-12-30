@@ -76,13 +76,13 @@ bool MainView::on_window_message(UINT msg, WPARAM wp, LPARAM lp) {
 
 void MainView::deliver_preview(uint64_t tab, PreviewResult* raw) {
     std::unique_ptr<PreviewResult> result(raw);
-    TabView* tv = tab_view(tab);
-    if (!tv || !tv->preview()) {
-        // The tab went away (or is parked) while its answer was on the way.
+    PreviewPane* preview = side_ ? side_->preview() : nullptr;
+    if (!preview || preview->tab() != tab) {
+        // The side pane moved on to another tab while this answer was on the way.
         if (result->gif) bb_gif_close(core_.app(), static_cast<uint64_t>(result->gif));
         return;
     }
-    tv->preview()->apply(std::move(result));
+    preview->apply(std::move(result));
 }
 
 void MainView::handle(const BbEvent& e) {
@@ -193,9 +193,7 @@ void MainView::handle(const BbEvent& e) {
                 for (auto& kv : by_tab_) kv.second->device_thumbnails_ready();
             }
             if (e.a == 13) {
-                for (auto& kv : by_tab_) {
-                    if (kv.second->metadata()) kv.second->metadata()->refresh();
-                }
+                if (side_ && side_->metadata()) side_->metadata()->refresh();
             }
             if (e.a == 1 || e.a == 2 || e.a == 4 || e.a == 5 || e.a == 6 || e.a == 7 || e.a == 8 || e.a == 9 || e.a == 10) sync_overlays();
             break;

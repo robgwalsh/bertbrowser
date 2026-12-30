@@ -1,0 +1,96 @@
+# The compact window: tabs in the title bar, the path in the Name column's header, and the view switches on the
+# status bar, the two side panes among them being independent of each other.
+
+tree .
+refresh
+assert-visible SortByName
+shot 01-one-row
+
+# --- Every button on the status bar says what it does, from the first frame ---
+
+assert-tooltip SplitRightButton Split pane to the right
+assert-tooltip SplitBelowButton Split pane below
+assert-tooltip HiddenToggle Hidden items
+assert-tooltip FlatViewToggle Flat view
+assert-tooltip SidePanePreview Preview pane
+assert-tooltip SidePaneMetadata Metadata pane
+assert-tooltip PaletteButton Command palette
+assert-tooltip GlobalSearchBox Search every indexed drive
+tip SidePaneMetadata
+assert-tip Metadata pane
+shot 01b-tip
+
+# --- The two side panes are switches of their own ---
+
+select notes.txt
+press SidePanePreview
+assert-side-pane preview
+press SidePaneMetadata
+assert-side-pane both
+settle 400
+shot 02-both-panes
+press SidePanePreview
+assert-side-pane metadata
+press SidePaneMetadata
+assert-side-pane none
+side-pane cycle
+side-pane cycle
+side-pane cycle
+assert-side-pane both
+side-pane cycle
+assert-side-pane none
+
+# --- The other switches ---
+
+press FlatViewToggle
+assert-flat
+press FlatViewToggle
+assert-not-flat
+press HiddenToggle
+shot 03-hidden-on StatusBar
+press HiddenToggle
+
+# --- No room for the path beside the other columns: a row of its own. ---
+# A split pane shows tabs only once it has two; until then its + and close are on the path row.
+
+press SplitRightButton
+assert-hidden SortByName
+assert-hidden TabHost
+assert-visible PaneNewTabButton
+assert-visible ActivePaneLine
+shot 04-split
+press PaneNewTabButton
+assert-hidden PaneNewTabButton
+shot 04b-split-two-tabs
+closetab
+assert-visible PaneNewTabButton
+press PaneCloseButton
+assert-hidden PaneNewTabButton
+assert-visible TabHost
+assert-visible SortByName
+
+# --- Tiles have no header to share ---
+
+thumbnails 0.4
+assert-hidden SortByName
+shot 05-tiles
+thumbnails 0
+assert-visible SortByName
+
+# --- A banner keeps its place between the headers and the first row ---
+
+flat-cap 4
+flat on
+shot 06-banner
+flat off
+flat-cap 50000
+
+theme light-plus
+newtab Documents
+newtab Pictures
+shot 07-light-tabs
+settings general
+shot 08-under-settings
+settings close
+assert-not-launched
+dialog about 09-about

@@ -133,9 +133,12 @@ pub struct AppSettings {
     /// on its own.
     pub preview_pane_width: f64,
 
-    /// Whether a newly opened tab shows the metadata pane instead. The two share one column, so
-    /// this wins over `show_preview_pane` if a hand-edited file sets both.
+    /// Whether the metadata pane shows. It shares the preview's column and is independent of it:
+    /// with both on, the preview stands above the metadata.
     pub show_metadata_pane: bool,
+
+    /// The preview's share of the side pane's height while the metadata is under it.
+    pub side_pane_split: f64,
 
     /// Whether a video that finishes in the preview pane goes on to the next one. Off by default:
     /// selecting a file should never start a chain of playback on its own.
@@ -341,6 +344,7 @@ impl Default for AppSettings {
             show_preview_pane: false,
             preview_pane_width: 360.0,
             show_metadata_pane: false,
+            side_pane_split: 0.5,
             preview_auto_advance: false,
             preview_loop: false,
             preview_auto_play: false,

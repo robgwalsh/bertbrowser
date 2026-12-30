@@ -24,14 +24,12 @@ impl CommandBarDefaults {
 static DEFAULT: LazyLock<CommandBarSet> = LazyLock::new(|| CommandBarSet {
     revision: CommandBarDefaults::REVISION,
     menus: vec![file(), edit(), view(), go(), tools(), help()],
+    // Short: it stands over the sidebar, and the tabs have the rest of the title bar.
     title_bar: ToolbarSpec::new(vec![
         c("edit.undo"),
         c("edit.redo"),
         sep(),
-        c("tools.disk-usage"),
-        c("tools.duplicates"),
-        c("tools.changes"),
-        c("tools.compare"),
+        c("nav.refresh"),
         c("app.settings"),
     ]),
     rows: vec![],

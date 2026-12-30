@@ -25,29 +25,50 @@ public:
 };
 
 // Draggable caption (the window's WM_NCHITTEST finds it by nc_hit) with the three caption buttons.
+class TabStrip;
+
 class TitleBar : public ui::Widget {
 public:
     TitleBar();
     std::wstring title = L"BertBrowser";
     bool show_title = true;       // the main window hides it: the menu bar and toolbar take the room
-    ui::Widget* app_icon = nullptr;  // 16 DIPs square at the very left, before `left` (the main window's)
-    ui::Widget* left = nullptr;   // placed after the left padding (a menu bar); sized to its content
+    ui::Widget* left = nullptr;   // at the very left (a menu bar); sized to its content
     ui::Widget* middle = nullptr; // takes what is left between it and the caption buttons (a toolbar)
     ui::Widget* after = nullptr;  // sized to its content, just after `middle`'s (the title bar's switchers)
-    // Centred on the whole bar rather than on what is left, at its own width, and pushed right (then
-    // narrowed) when what is to its left needs the room (the whole-PC search).
-    ui::Widget* center = nullptr;
+    float left_slot = 0;          // the room `left` holds in the row; it may be drawn wider, over what follows
+    // The one pane's tabs, starting where the panes do (`pane_left`), so the active one stands on its page. Null
+    // while the window is split: each pane then has its strip above it.
+    TabStrip* tabs = nullptr;
+    float pane_left = 0;
+    std::function<bool()> tabs_live;  // false while Settings or a card lies over the folders: the tabs wait too
+    // At the right, before `trailing` (the whole-PC search and the palette). `fit_search` is told the room there
+    // is and sets its width; the tabs give way only once it is at its narrowest.
+    ui::Widget* search = nullptr;
+    std::function<void(float room)> fit_search;
     // Just left of the caption buttons, the full height of the bar, at its own `width`; only while visible (the
     // index helper's button).
     ui::Widget* trailing = nullptr;
     void set_title(std::wstring t);
     void arrange(ui::Rect r) override;
     void paint(ui::PaintContext& pc) override;
+    void paint_children(ui::PaintContext& pc) override;  // `left` last: an unrolled menu bar lies over the tabs
+    ui::Widget* hit_test(ui::Point p) override;
     static constexpr float kHeight = 35.0f;
 };
 
+// A small button on the status bar, in its colours. `primary` is a switch that is on.
+class StatusButton : public ui::Button {
+public:
+    explicit StatusButton(const ui::IconData& i);
+    void paint(ui::PaintContext& pc) override;
+
+private:
+    ui::ComPtr<ID2D1PathGeometry> geo_;
+    uint32_t gen_ = 0;
+};
+
 // The tab's status, then what Undo would undo (a link to the history), then the selection; at the right
-// the index line and the thumbnail-size slider. Spec: MainWindow.xaml (StatusBar).
+// the index line, the thumbnail-size slider and the view buttons. Spec: MainWindow.xaml (StatusBar).
 class StatusBar : public ui::Widget {
 public:
     StatusBar();
@@ -61,6 +82,8 @@ public:
     const std::wstring& undo_text() const { return undo_; }
     const std::wstring& selection_text() const { return selection_; }
     ui::Slider* slider() const { return slider_; }
+    // A button at the right end, after those added before it; `gap` sets it apart from them with a rule.
+    StatusButton* add_button(const char* id, const ui::IconData& icon, bool gap, std::function<void()> click);
     // A click on the right-hand text (the index line offers "retry").
     std::function<void()> on_right_click;
     std::function<void()> on_undo_click;
@@ -76,6 +99,13 @@ public:
 
 private:
     static constexpr float kSlider = 130.0f, kSliderIcon = 19.0f;
+    static constexpr float kTool = 26.0f, kToolGap = 11.0f;
+    struct Tool {
+        StatusButton* button;
+        bool gap;
+    };
+    std::vector<Tool> tools_;
+    float tools_width() const;
     float right_split() const;
     float right_edge() const;  // where the index line ends: the slider is beyond it
     ui::Rect undo_rect() const;
@@ -97,8 +127,8 @@ struct TabEntry {
     std::wstring path;  // the tab's tooltip
 };
 
-// A pane's tabs, then "+", split right and split below just after the last one. Once the tabs overflow
-// the buttons stay put at the right edge and the tabs scroll under the wheel. A tab dragged along the
+// A pane's tabs, then "+" just after the last one. Once the tabs overflow
+// the button stays put at the right edge and the tabs scroll under the wheel. A tab dragged along the
 // strip is reordered. Spec: FilePaneView.xaml (tab strip), FilePaneView.TabHeader_PreviewMouseDown.
 class TabStrip : public ui::Widget {
 public:
@@ -110,10 +140,9 @@ public:
     std::function<void(uint64_t, ui::Point)> on_context;  // a tab right-clicked
     std::function<void(uint64_t, uint32_t)> on_move;      // a tab dragged to a new index
     std::function<void()> on_new_tab;
-    std::function<void(bool right)> on_split;
+    bool in_title = false;  // drawn on the title bar rather than on a strip of its own
+    float natural_width() const { return tabs_width() + kButtons + 4; }
     ui::Button* new_tab_button() const { return new_tab_; }
-    ui::Button* split_right_button() const { return split_right_; }
-    ui::Button* split_below_button() const { return split_below_; }
     void set_tabs(std::vector<TabEntry> tabs, bool pane_active);
     const std::vector<TabEntry>& tabs() const { return tabs_; }
     ui::Rect tab_rect(size_t i) const;
@@ -137,7 +166,7 @@ public:
     std::wstring close_tip = L"Close tab";  // the close button's tooltip, with its key
 
 private:
-    static constexpr float kButtons = 3 * 26.0f + 9.0f;  // three buttons and the rule between + and the splits
+    static constexpr float kButtons = 27.0f;  // the + button
     ui::Rect close_rect(size_t i) const;  // a tab's close button
     void sync_bar();
     ui::ScrollBar h_{false};  // under the tabs when they do not all fit. Spec: FilePaneView.xaml (HorizontalScrollBarVisibility)
@@ -161,8 +190,6 @@ private:
     ui::Point press_at_;
     bool dragging_ = false;
     ui::Button* new_tab_ = nullptr;
-    ui::Button* split_right_ = nullptr;
-    ui::Button* split_below_ = nullptr;
 };
 
 class BreadcrumbBar : public ui::Widget {

@@ -1072,7 +1072,7 @@ const ROWS: &[Row] = &[
     ),
     Row(
         "view.side-pane",
-        "Cycle side pane: none, preview, metadata",
+        "Cycle side pane: none, preview, metadata, both",
         C::VIEW,
         Browser,
         "Icon.PreviewPane",

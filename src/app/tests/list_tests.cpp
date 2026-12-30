@@ -290,6 +290,38 @@ TEST(grid_column_resize) {
     CHECK(g.list->scroll_x() > 0);
 }
 
+TEST(grid_first_column_takes_what_the_others_leave) {
+    GridRig g;
+    g.list->fill_column = 0;
+    int moved = 0;
+    g.list->on_first_column_moved = [&] { ++moved; };
+    g.rig.root.request_layout();
+    g.rig.render();
+    CHECK(moved > 0);
+    const float own = g.list->columns()[0].width;
+    const float edge = g.list->column_header_rect(0).r;
+    const size_t last = g.list->columns().size() - 1;
+    const float end = g.list->column_header_rect(last).r;
+    CHECK(edge > own);
+    CHECK_NEAR(end, g.list->body_rect().r - ListView::kFillGutter, 0.01);
+    CHECK_NEAR(g.list->columns()[0].width, own, 0.01);  // shown wider, not made wider
+    // Its edge trades width with the next column; everything after that stays where it is.
+    const float size = g.list->columns()[1].width;
+    g.rig.down({edge, 10});
+    g.rig.move({edge - 40, 10});
+    g.rig.up({edge - 40, 10});
+    CHECK_NEAR(g.list->column_header_rect(0).r, edge - 40, 0.01);
+    CHECK_NEAR(g.list->columns()[1].width, size + 40, 0.01);
+    CHECK_NEAR(g.list->column_header_rect(last).r, end, 0.01);
+    CHECK_NEAR(g.list->columns()[0].width, own, 0.01);
+    // It cannot be squeezed under the least it fills at.
+    g.rig.down({edge - 40, 10});
+    g.rig.move({5, 10});
+    g.rig.up({5, 10});
+    CHECK_NEAR(g.list->column_width(0), ListView::kFillMin, 0.01);
+    CHECK_NEAR(g.list->scroll_x(), 0.0, 0.01);
+}
+
 TEST(grid_column_reorder_and_sort) {
     GridRig g;
     int changed = 0;

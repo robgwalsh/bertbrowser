@@ -175,7 +175,7 @@ impl App {
         self.inner.set_thumbnail_scale(tab, scale)
     }
 
-    /// 0 none, 1 preview, 2 metadata.
+    /// Two switches: 1 the preview, 2 the metadata, 3 both, 0 neither.
     pub fn set_side_pane(&self, tab: TabId, pane: u8) -> AppResult<()> {
         self.inner.set_side_pane(tab, pane)
     }

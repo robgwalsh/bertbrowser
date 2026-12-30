@@ -332,6 +332,18 @@ void PreviewPane::show() {
     schedule(true);
 }
 
+void PreviewPane::set_tab(uint64_t tab) {
+    if (tab == tab_) return;
+    tab_ = tab;
+    // Shown for another tab: whatever the new one has selected is read afresh, even the same file.
+    shown_signature_.clear();
+    shown_mode_ = -1;
+    ++scheduled_;  // an answer still on its way is for the other tab
+    latest_ = scheduled_;
+    applied_ = scheduled_;
+    loading_ = false;
+}
+
 void PreviewPane::reload() {
     shown_signature_ = selection_signature();
     shown_mode_ = mode_;
@@ -351,7 +363,7 @@ void PreviewPane::schedule(bool debounce) {
     loading_ = true;
     {
         std::lock_guard<std::mutex> lock(mu_);
-        request_ = Request{scheduled_, mode_, debounce, true};
+        request_ = Request{scheduled_, tab_, mode_, debounce, true};
     }
     cv_.notify_all();
 }
@@ -410,10 +422,10 @@ void PreviewPane::worker_main() {
             // The debounce is over: what was on show is for another selection, so the pane says it is loading.
             auto started = std::make_unique<PreviewResult>();
             started->generation = r.generation;
-            started->tab = tab_;
+            started->tab = r.tab;
             started->mode = r.mode;
             started->started = true;
-            if (PostMessageW(window_, WM_BB_PREVIEW, static_cast<WPARAM>(tab_), reinterpret_cast<LPARAM>(started.get()))) started.release();
+            if (PostMessageW(window_, WM_BB_PREVIEW, static_cast<WPARAM>(r.tab), reinterpret_cast<LPARAM>(started.get()))) started.release();
         }
         std::unique_ptr<PreviewResult> result;
         try {
@@ -424,14 +436,14 @@ void PreviewPane::worker_main() {
         if (!result) {
             result = std::make_unique<PreviewResult>();
             result->generation = r.generation;
-            result->tab = tab_;
+            result->tab = r.tab;
             result->mode = r.mode;
         }
         if (latest_ != r.generation || stop_) {
             if (result->gif) bb_gif_close(core_.app(), static_cast<uint64_t>(result->gif));
             continue;
         }
-        if (!PostMessageW(window_, WM_BB_PREVIEW, static_cast<WPARAM>(tab_), reinterpret_cast<LPARAM>(result.get()))) {
+        if (!PostMessageW(window_, WM_BB_PREVIEW, static_cast<WPARAM>(r.tab), reinterpret_cast<LPARAM>(result.get()))) {
             if (result->gif) bb_gif_close(core_.app(), static_cast<uint64_t>(result->gif));
             continue;
         }
@@ -442,12 +454,12 @@ void PreviewPane::worker_main() {
 std::unique_ptr<PreviewResult> PreviewPane::build(const Request& r) {
     auto out = std::make_unique<PreviewResult>();
     out->generation = r.generation;
-    out->tab = tab_;
+    out->tab = r.tab;
     out->mode = r.mode;
 
     auto ask = [&](int mode) -> json::Value {
         BbOwnedStr o{};
-        if (bb_preview_build(core_.app(), tab_, static_cast<uint32_t>(mode), &o) != BB_OK) {
+        if (bb_preview_build(core_.app(), r.tab, static_cast<uint32_t>(mode), &o) != BB_OK) {
             return json::parse("{\"state\":\"none\",\"message\":\"This file could not be read.\"}");
         }
         return json::parse(core::utf8(core::take(o)));

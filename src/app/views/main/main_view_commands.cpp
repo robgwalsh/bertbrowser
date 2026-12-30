@@ -145,12 +145,13 @@ bool MainView::host_command(const std::wstring& id) {
     }
     // The side pane's own: the core only decides whether they may run (a pane is open, something plays).
     if (id == L"preview.fit-width" || id == L"preview.play" || id == L"preview.play-next" || id == L"preview.fullscreen") {
-        TabView* tv = active_view();
-        if (!tv || !tv->preview()) return false;
-        if (id == L"preview.fit-width") tv->fit_side_width();
+        PreviewPane* preview = side_ ? side_->preview() : nullptr;
+        TabView* tv = side_ ? tab_view(side_->tab()) : nullptr;
+        if (!tv || !preview) return false;
+        if (id == L"preview.fit-width") side_->fit_width();
         else if (id == L"preview.play-next") tv->select_next_media();
-        else if (id == L"preview.play") tv->preview()->media()->toggle_play();
-        else tv->preview()->media()->set_full_screen(!tv->preview()->media()->full_screen());
+        else if (id == L"preview.play") preview->media()->toggle_play();
+        else preview->media()->set_full_screen(!preview->media()->full_screen());
         return true;
     }
     // The operations the core runs but only the host can start: they need the selection or a confirmation.

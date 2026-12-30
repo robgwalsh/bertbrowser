@@ -296,7 +296,7 @@ reveal <name>               select that row *and* scroll it into view, as openin
                             has to come from the index alone
 tree-scroll <px>            scrolls the sidebar's folder tree to a vertical offset, in pixels,
                             since nothing here synthesises mouse-wheel input
-preview on|off              the active tab's preview pane, with its debounce and off-thread read
+preview on|off              the window's preview pane (it shows the active tab), with its debounce and off-thread read
                             waited out (so assert after this, not straight after a `select`)
 preview-mode auto|raw|hex   the pane's view override; sticky across selections, settled the same
                             way (`raw` is PreviewMode.Text — spelled the way the button is)
@@ -600,9 +600,11 @@ session's own startup as `startup.hosted`; what `bb-bench ui` reads). `--help` p
 
 Element names, which `shot` and the `assert-visible`/`assert-hidden` verbs take: window-level are
 `FolderTree`, `GlobalSearchBox`, `ThumbSlider`, `PaneHostSite`, `TitleBarRoot`, `ToolbarRows`,
-`CompareBanner`; per tab (resolved against the *active* tab) are `FileListView`, `SearchBox`,
-`PathBox`, `Breadcrumb`, `DetailsView`, `PreviewPane`, `SidePanePreview`, `SidePaneMetadata`; per pane,
-`TabHost`. They are widget names in the C++ tree, kept identical to the old XAML names so the scripts
+`CompareBanner`, `SidePane`, `PreviewPane` (one side pane for the window, following the active tab), and the
+status bar's `SplitRightButton`, `SplitBelowButton`, `HiddenToggle`, `FlatViewToggle`,
+`SidePanePreview`, `SidePaneMetadata`; per tab (resolved against the *active* tab) are `FileListView`, `SearchBox`,
+`PathBox`, `Breadcrumb`, `SortByName` (shown while the path is in the column headers), `DetailsView`; per pane,
+`TabHost` (in the title bar while there is one pane). They are widget names in the C++ tree, kept identical to the old XAML names so the scripts
 did not change.
 
 ## Blocked on purpose

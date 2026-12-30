@@ -283,13 +283,17 @@ impl Inner {
         let (tab, cell) = (run.tab, &run.cell);
         match run.id {
             id @ ("view.preview" | "view.metadata") => {
-                let target = if id == "view.preview" { 1 } else { 2 };
+                let switch = if id == "view.preview" {
+                    crate::app::SIDE_PREVIEW
+                } else {
+                    crate::app::SIDE_METADATA
+                };
                 let current = lock(cell).side_pane;
-                self.set_side_pane(tab, if current == target { 0 } else { target })
+                self.set_side_pane(tab, current ^ switch)
             }
             "view.side-pane" => {
                 let current = lock(cell).side_pane;
-                self.set_side_pane(tab, (current + 1) % 3)
+                self.set_side_pane(tab, (current + 1) % 4)
             }
             "view.flat" => {
                 let on = !lock(cell).is_flat_view;

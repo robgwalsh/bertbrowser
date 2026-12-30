@@ -459,7 +459,6 @@ void Runner::install_ui_banner() {
     // Shows a widget's tip as resting the pointer on it would (a run posts no mouse input), for a `shot`.
     verbs_[L"tip"] = [this](const std::wstring& r) {
         const std::wstring name = require(r, "tip");
-        s_.view().refresh_tooltips();
         bb::ui::Widget* w = s_.view().find_named(to_utf8(name));
         if (!w) throw AssertionError("there is no element named " + to_utf8(name) + ".");
         if (!w->shown()) throw AssertionError(to_utf8(name) + " is not shown, so it cannot be hovered.");

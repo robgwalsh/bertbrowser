@@ -58,6 +58,7 @@ pub const PAGE_KEYS: &[&str] = &[
     "showPreviewPane",
     "showMetadataPane",
     "previewPaneWidth",
+    "sidePaneSplit",
     "previewTextMaxBytes",
     "previewAutoAdvance",
     "previewLoop",
