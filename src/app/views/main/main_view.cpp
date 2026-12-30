@@ -195,10 +195,6 @@ void MainView::setup_title_search() {
     // A well in the title bar: the window's own colour inside a faint edge. Spec: HeaderFieldBorder.
     title_search_->style.bg = tok::WindowBackground;
     title_search_->style.border = tok::BorderSubtle;
-    for (Button* b : {title_search_->clear_button(), title_search_->save_button()}) {
-        b->style.bg = tok::WindowBackground;
-        b->style.border = tok::WindowBackground;
-    }
     title_search_->placeholder = L"Search this PC";
     title_search_->nc_hit = HTCLIENT;
     title_search_->clear_button()->name = "GlobalSearchClearButton";
@@ -365,6 +361,7 @@ void MainView::setup_sidebar(DockPanel& browser_dock) {
         title->style.font.size = 11.5f;
         title->style.font.weight = 600;
         title->vcenter = true;
+        title->inset_left = 9;  // with the pad, level with the drives' arrows and the rows of the sections below
         title->flex = 1;
         auto* collapse = head->emplace<Button>();
         collapse->name = "CollapseFolderTree";
@@ -896,6 +893,17 @@ size_t MainView::thumbnails_pending() const {
 void MainView::set_thumbnail_source(ThumbSource s) {
     thumb_source_ = s;
     for (auto& kv : by_tab_) kv.second->set_thumbnail_source(s);
+}
+
+void MainView::pose_drive(const std::wstring& root, const std::wstring& label, int64_t used) {
+    tree_provider_->pose_drives({{root, label, used}});
+    // The tree has already listed the machine's drives: start it over.
+    if (tree_) tree_->set_provider(tree_provider_.get());
+}
+
+void MainView::refresh_tree_sizes() {
+    tree_provider_->refresh_sizes();
+    if (tree_) tree_->invalidate();
 }
 
 // The phones and cameras, read off the UI thread the first time they are asked for, and again when Windows says

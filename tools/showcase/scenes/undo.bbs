@@ -1,0 +1,13 @@
+go Downloads
+select fox wallpaper.jpg
+rename Desktop fox.jpg
+select map-tiles.zip
+move to Backups
+newfolder Installers
+select blender-5.2-windows-x64.msi
+move to Downloads/Installers
+select orion (1).jpg
+rename Orion.jpg
+undo
+assert-can-redo
+dialog undo-history undo

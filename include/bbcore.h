@@ -1116,6 +1116,10 @@ enum BbStatus bb_undo_clear(struct BbApp *app);
 // harness's seams can be posed: the product's index is the real client.
 enum BbStatus bb_harness_pose_indexer(struct BbApp *app, struct BbStr state);
 
+// Fills the index from `root` as an MFT pass would (entries and folder totals) and poses `root` as
+// indexed. Only the harness's seams can be posed. Walks the folder on the calling thread.
+enum BbStatus bb_harness_seed_index(struct BbApp *app, struct BbStr root);
+
 // `bertcut` poses BertCut, the video editor a video is handed to, as installed; `none`, as absent
 // (which is how a run starts). Only the harness's launcher can be posed.
 enum BbStatus bb_harness_pose_installed(struct BbApp *app, struct BbStr what);

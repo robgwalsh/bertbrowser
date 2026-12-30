@@ -1,0 +1,8 @@
+go Photos/Space
+side-pane preview
+select Blue Marble.jpg
+preview-mode hex
+settle-preview
+assert-preview hex
+settle-thumbnails
+shot hex

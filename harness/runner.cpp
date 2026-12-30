@@ -284,10 +284,10 @@ void Runner::select_names(const std::wstring& names) {
 
 void Runner::search(const std::wstring& rest, bool global) {
     const std::wstring query = require(rest, global ? "gsearch" : "search");
-    if (global && !o_.index_declined) {
+    if (global && !o_.index_declined && !index_seeded_) {
         throw AssertionError(
-            "Whole-PC search reads the MFT index, which this run did not build. The native harness has no index service "
-            "yet; use 'search', which walks the current folder.");
+            "Whole-PC search reads the MFT index, which this run did not build. Fill it from a folder with "
+            "'index-seed <folder>', or use 'search', which walks the current folder.");
     }
     s_.view().active_view()->type_search(query, global);
     s_.settle();

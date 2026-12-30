@@ -75,7 +75,7 @@ std::unique_ptr<Session> Session::start(const Options& options) {
     bb::platform::WindowOptions wo;
     wo.parked = true;
     wo.activate = false;
-    wo.dpi_override = 96;  // captures do not depend on the desktop
+    wo.dpi_override = options.dpi;  // 96 unless asked: captures do not depend on the desktop
     wo.width_dip = options.width;
     wo.height_dip = options.height;
     s->window_ = std::make_unique<bb::platform::Window>(*s->res_, wo);
@@ -115,7 +115,9 @@ std::unique_ptr<Session> Session::start(const Options& options) {
 
     s->view_ = std::make_unique<bb::views::MainView>(*s->core_, *s->window_);
     // Pictures are generated, so a capture never depends on what the machine's shell has cached.
-    s->view_->set_thumbnail_source(bb::views::ThumbSource::Generated);
+    s->view_->set_thumbnail_source(options.file_thumbnails ? bb::views::ThumbSource::Files
+                                                           : bb::views::ThumbSource::Generated);
+    if (!options.drive_root.empty()) s->view_->pose_drive(options.drive_root, options.drive_label, options.drive_used);
     s->view_->set_headless_dialogs(true);
     s->view_->set_shell_source(std::make_unique<CannedShellMenuSource>());
     // The OS is posed by the script (`system-theme`), never read from this desk.

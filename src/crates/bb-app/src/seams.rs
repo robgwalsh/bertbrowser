@@ -756,6 +756,8 @@ impl SystemAppearanceSource for HarnessProbes {
 #[derive(Default)]
 pub struct PosedIndex {
     running: Mutex<bool>,
+    /// Root keys a script filled the index from (`index-seed`).
+    indexed: Mutex<Vec<String>>,
     listeners: IndexListeners,
 }
 
@@ -764,6 +766,13 @@ impl PosedIndex {
         *lock(&self.running) = running;
         self.listeners.status_changed();
         self.listeners.usage_changed();
+    }
+
+    /// Reports `root_key` as a finished volume.
+    pub fn pose_indexed(&self, root_key: &str) {
+        lock(&self.indexed).push(root_key.to_string());
+        self.listeners.status_changed();
+        self.listeners.index_refreshed(root_key);
     }
 
     fn is_running(&self) -> bool {
@@ -804,7 +813,7 @@ impl MftIndex for PosedIndex {
         self.pose(false);
     }
     fn any_indexed(&self) -> bool {
-        false
+        !lock(&self.indexed).is_empty()
     }
     fn is_building(&self) -> bool {
         false
@@ -816,7 +825,7 @@ impl MftIndex for PosedIndex {
         None
     }
     fn completed_roots(&self) -> Vec<String> {
-        Vec::new()
+        lock(&self.indexed).clone()
     }
     fn presence(&self) -> IndexerPresence {
         if self.is_running() {
@@ -825,8 +834,10 @@ impl MftIndex for PosedIndex {
             NullMftIndex.presence()
         }
     }
-    fn is_indexed(&self, _path_key: &str) -> bool {
-        false
+    fn is_indexed(&self, path_key: &str) -> bool {
+        lock(&self.indexed)
+            .iter()
+            .any(|root| path_key == root || PathKey::is_under_key(path_key, root))
     }
     fn status_text(&self) -> String {
         String::new()

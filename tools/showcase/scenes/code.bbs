@@ -1,0 +1,7 @@
+go Projects/bertbrowser/src/crates/bb-paths/src
+side-pane preview
+select natural.rs
+settle-preview
+assert-preview text
+settle-thumbnails
+shot code

@@ -406,6 +406,17 @@ void Runner::install_ui_banner() {
         s_.settle();
         s_.view().sync_overlays();
     };
+    // index-seed <folder> -- what an MFT pass over that folder's drive would have left: its files in the search
+    // index, its folders' totals in the size cache, and the drive reported as indexed. Whole-PC search, folder
+    // sizes and the disk-usage map then have real answers. Only the harness's index can be filled this way.
+    verbs_[L"index-seed"] = [this](const std::wstring& r) {
+        const std::wstring root = sandbox_.resolve(require(r, "index-seed")).wstring();
+        core::check(bb_harness_seed_index(s_.core().app(), core::s(root)), "index-seed");
+        index_seeded_ = true;
+        s_.settle();
+        s_.view().refresh_tree_sizes();
+        s_.view().sync_overlays();
+    };
     // pick open|save <folder or file> [name=<file name>] [filter=<*.a;*.b>] [title=<words>] -- another program
     // asks the user to choose a file, as its command line would (`--pick ... --reply-pipe ...`): the same
     // parser and the same request path as a second launch. The reply pipe is the run's recorder.

@@ -1156,7 +1156,7 @@ std::unique_ptr<Widget> build_dialog(const std::wstring& kind, DialogContext ctx
     return it->second(ctx);
 }
 
-std::unique_ptr<gfx::BitmapSurface> render_dialog_detached(gfx::Resources& res, std::unique_ptr<Widget> card) {
+std::unique_ptr<gfx::BitmapSurface> render_dialog_detached(gfx::Resources& res, std::unique_ptr<Widget> card, float scale) {
     constexpr float kMargin = 24.0f;
     UiRoot root(res);
     root.caret_blink = false;
@@ -1170,7 +1170,8 @@ std::unique_ptr<gfx::BitmapSurface> render_dialog_detached(gfx::Resources& res, 
     root.layout(size);
     root.invalidate_all();
     HRESULT hr = S_OK;
-    auto surface = gfx::BitmapSurface::create(res.dev, static_cast<UINT>(std::ceil(size.w)), static_cast<UINT>(std::ceil(size.h)), 96.0f, &hr);
+    auto surface = gfx::BitmapSurface::create(res.dev, static_cast<UINT>(std::ceil(size.w * scale)), static_cast<UINT>(std::ceil(size.h * scale)),
+                                              96.0f * scale, &hr);
     if (!surface) return nullptr;
     root.paint(*surface);
     return surface;

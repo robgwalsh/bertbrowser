@@ -1,0 +1,7 @@
+go Photos
+live-dialogs on
+run tools.duplicates
+assert-window duplicates
+dialog-press DuplicatesScan
+settle 1500
+window-over duplicates duplicates

@@ -174,7 +174,7 @@ void ItemList::paint(PaintContext& pc) {
         if (sel) pc.fill(rc, focused() ? tok::ListSelectedBackground : tok::ListSelectedInactiveBackground);
         else if (hover && i == hot_ && !e.heading && !e.separator && !e.muted) pc.fill(rc, tok::ListHoverBackground);
         Token fg = e.heading ? tok::TextMuted : !e.enabled || e.muted ? tok::TextDisabled : sel ? tok::ListSelectedForeground : tok::TextPrimary;
-        float x = rc.l + 8;
+        float x = rc.l + inset_left;
         if (e.picture) {
             if (const ThumbPtr image = e.picture(device_px(pc, 16.0f)))
                 images_.draw(pc, image, Rect::xywh(x, rc.t + (rc.height() - 16) / 2, 16, 16), e.faded ? 0.5f : 1.0f);

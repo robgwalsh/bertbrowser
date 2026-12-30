@@ -170,6 +170,7 @@ void ThumbnailService::drain() {
 
 void ThumbnailService::work() {
     const bool shell = source_ == ThumbSource::Shell;
+    const bool files = source_ == ThumbSource::Files;
     if (shell) CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     for (;;) {
         Job job;
@@ -181,9 +182,9 @@ void ThumbnailService::work() {
             jobs_.pop_front();
             ++running_;
         }
-        ui::ThumbPtr image = job.decode_file ? decode_picture_file(job.path, job.px)
-                             : shell        ? shell_image(job.path, job.px)
-                                            : generate(job.path, job.px);
+        ui::ThumbPtr image = job.decode_file || files ? decode_picture_file(job.path, job.px)
+                             : shell                ? shell_image(job.path, job.px)
+                                                    : generate(job.path, job.px);
         bool post = false;
         {
             std::lock_guard<std::mutex> lock(mu_);

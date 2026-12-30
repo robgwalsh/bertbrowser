@@ -1,0 +1,11 @@
+go Photos/Best of 2026
+thumbnails 0.45
+select Arctic fox.jpg
+side-pane metadata
+metadata-type title=Arctic fox at rest; author=Jonatan Pie
+side-pane both
+settle-preview
+assert-preview image
+focus FolderTree
+settle-thumbnails
+shot photo

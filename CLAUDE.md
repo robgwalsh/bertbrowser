@@ -28,6 +28,8 @@ pwsh tools\build-timing.ps1 -Label x               # time edit->build->test; bef
 # Drive the real window offscreen - see "Never launch the GUI" below. --out must be a fresh dir per run.
 out\debug\harness\bb-harness.exe --script tools\ui\smoke.bbs --out $env:TEMP\look-1
 
+pwsh tools\showcase.ps1 [-Only id,id]   # retake the README's pictures and the feature page (release build; `showcase` skill)
+
 # Measure - see bench/README.md. Release build.
 target\release\bb-bench.exe run|ui|startup|compare|baseline|report|corpus   # --help for flags
 
@@ -196,6 +198,7 @@ behavior - this table only says where.
 | Flat branch view (Ctrl+B) | `FlatViewRules` in `core/rules.rs`, `SearchService::list_subtree` in `core/fs/search_service.rs`, `app/browse/tabs.rs` |
 | Thumbnail tiles / scrolling | `ui/collections/tile_view.cpp` (uniform tiles by arithmetic), `thumbs.cpp` (4-slot shell gate), `tools/ui/tiles.bbs` |
 | UI test harness | `harness/*` (`runner*.cpp`, `session.cpp`, `sandbox.cpp`, `crash.cpp`), `tools/ui/*.bbs`, `.claude/skills/verify` |
+| README pictures / feature page | `tools/showcase.ps1`, `tools/showcase/*` (`showcase.json` = every scene, `demo-tree.ps1`, `scenes/*.bbs`, `build-page.ps1`), `site/` (template, Worker), `app/services/seed_index.rs`, `FolderTreeProvider::pose_drives`, `.claude/skills/showcase` |
 | FFI | `include/bbcore.h` (generated), `bb-ffi/src/*`, `app/events.rs`, `src/app/views/bridge/model.h` (JSON models) |
 | Benchmarks / performance evidence | `src/crates/bb-bench` (`run`, `ui`, `startup`, `compare`, `baseline`, `report`, `corpus`), `core/benchmarking/*`, `bench/baselines/<machine-key>.json`, `docs/performance.md` (generated), `tools/ui/bench-*.bbs`, `shell/startup_trace.rs`, `bench/README.md` |
 

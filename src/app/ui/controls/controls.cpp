@@ -17,23 +17,24 @@ Size TextBlock::measure(Size avail) {
     gfx::LayoutOptions opt;
     if (wrap) {
         opt.wrap = true;
-        opt.max_width = std::min(avail.w, 1.0e6f);
+        opt.max_width = std::max(1.0f, std::min(avail.w, 1.0e6f) - inset_left);
     }
     auto layout = res().text.make_layout(text_.empty() ? L" " : text_, style.font, opt);
     DWRITE_TEXT_METRICS m{};
     if (layout) layout->GetMetrics(&m);
-    return fixed_or({text_.empty() ? 0.0f : std::ceil(m.widthIncludingTrailingWhitespace), std::ceil(m.height)});
+    return fixed_or({text_.empty() ? 0.0f : inset_left + std::ceil(m.widthIncludingTrailingWhitespace), std::ceil(m.height)});
 }
 
 void TextBlock::paint(PaintContext& pc) {
     Widget::paint(pc);
+    const Rect box{bounds.l + inset_left, bounds.t, bounds.r, bounds.b};
     if (!wrap) {
-        pc.text(text_, bounds, style.font, style.fg, align);
+        pc.text(text_, box, style.font, style.fg, align);
         return;
     }
     gfx::LayoutOptions opt;
     opt.wrap = true;
-    opt.max_width = bounds.width();
+    opt.max_width = box.width();
     opt.max_height = bounds.height();
     opt.align = align;
     auto layout = pc.res.text.make_layout(text_, style.font, opt);
@@ -43,7 +44,7 @@ void TextBlock::paint(PaintContext& pc) {
             DWRITE_TEXT_METRICS m{};
             if (SUCCEEDED(layout->GetMetrics(&m))) y += std::max(0.0f, (bounds.height() - m.height) / 2);
         }
-        pc.dc->DrawTextLayout(D2D1::Point2F(bounds.l, y), layout.Get(), pc.brush(style.fg), D2D1_DRAW_TEXT_OPTIONS_CLIP);
+        pc.dc->DrawTextLayout(D2D1::Point2F(box.l, y), layout.Get(), pc.brush(style.fg), D2D1_DRAW_TEXT_OPTIONS_CLIP);
     }
 }
 

@@ -39,6 +39,8 @@ harness scripts (too slow), so run them yourself on the release build:
 `gh run list --workflow=unstable.yml --branch main --limit 1` says whether the commit you are about
 to tag is already green — check it, but run the suite locally anyway if that run hasn't finished.
 
+If the UI changed since the last release, offer to refresh the README's pictures (the `showcase` skill) before tagging.
+
 Pick the version with semver as a user reads it: features → minor, fixes only → patch.
 
 ## 2. Tag and push

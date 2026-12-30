@@ -135,6 +135,7 @@ private:
     const Options& o_;
     Sandbox sandbox_;
     int shots_ = 0;
+    bool index_seeded_ = false;  // `index-seed` gave the run an index, so whole-PC search has something to read
     std::unordered_map<std::wstring, Handler> verbs_;
     std::map<std::wstring, MemorySample> memory_;
 };

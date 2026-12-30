@@ -72,6 +72,9 @@ private:
     ComPtr<ID2D1Bitmap1> staging_;
 };
 
+// Writes premultiplied BGRA, w*h*4 bytes with rows tightly packed (what `read_pixels` gives), as a PNG.
+bool write_pixels_png(GfxDevice& dev, const std::wstring& path, UINT w, UINT h, std::vector<uint8_t>& px);
+
 // How a window shows swap chains that are not the HWND's own: a DirectComposition visual. A chain made for it
 // is put on screen by its first present, and that replaces the one before it in a single commit. So a window can
 // move from one device to another - WARP to the GPU - with the old picture up until the new one is ready,

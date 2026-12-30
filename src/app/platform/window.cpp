@@ -421,7 +421,8 @@ std::optional<LRESULT> Window::on_get_min_max_info(LPARAM lp) {
             mm->ptMaxPosition.y = info.rcWork.top - info.rcMonitor.top;
             mm->ptMaxSize.x = info.rcWork.right - info.rcWork.left;
             mm->ptMaxSize.y = info.rcWork.bottom - info.rcWork.top;
-            mm->ptMaxTrackSize = mm->ptMaxSize;
+            // A parked window is only ever captured: as big as it was asked to be, whatever the monitor.
+            mm->ptMaxTrackSize = options_.parked ? POINT{16384, 16384} : mm->ptMaxSize;
         }
         return 0;
     }

@@ -415,3 +415,6 @@ FodyWeavers.xsd
 
 # Cargo binaries live under src/bin, which the bin/ rule above would hide.
 !src/crates/*/src/bin/
+
+# The feature page: written by tools/showcase.ps1.
+/site/dist/

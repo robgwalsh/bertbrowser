@@ -1,0 +1,12 @@
+# The feature page: dist/ (written by tools/showcase.ps1) served as a Worker's static assets. No script runs.
+# Deploy by hand with `npm run deploy`.
+name = "bertbrowser"
+compatibility_date = "2026-11-27"
+workers_dev = false
+
+[assets]
+directory = "./dist"
+
+[[routes]]
+pattern = "bertbrowser.smileysmazehunt.com"
+custom_domain = true

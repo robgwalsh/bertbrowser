@@ -284,7 +284,7 @@ void MainView::close_dialog() {
 std::unique_ptr<gfx::BitmapSurface> MainView::render_dialog(const std::wstring& kind) {
     auto card = build_dialog(kind, DialogContext{*this, [] {}});
     if (!card) return nullptr;
-    return render_dialog_detached(window_.root().resources(), std::move(card));
+    return render_dialog_detached(window_.root().resources(), std::move(card), static_cast<float>(window_.dpi()) / 96.0f);
 }
 
 std::vector<SelectedRow> MainView::selected_rows() {

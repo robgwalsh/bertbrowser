@@ -85,6 +85,12 @@ FolderTreeProvider::FolderTreeProvider(ShellIcons* icons) : icons_(icons) {
     next_ = 1;
 }
 
+void FolderTreeProvider::pose_drives(std::vector<PosedDrive> drives) {
+    posed_ = std::move(drives);
+    nodes_.clear();
+    nodes_[0] = Node{};
+}
+
 bool FolderTreeProvider::set_show_hidden(bool on) {
     if (on == show_hidden_) return false;
     show_hidden_ = on;
@@ -115,7 +121,13 @@ void FolderTreeProvider::load(uint64_t node) const {
         // Ready drives only, named as Explorer names them ("Windows (C:)"), with the space they use. A drive
         // that does not answer in time (a sleeping network share) is listed by its letter rather than holding
         // the window up. Spec: FolderTreeViewModel.LoadDrivesAsync, UsedBytes.
-        const DWORD drives = GetLogicalDrives();
+        for (const PosedDrive& p : posed_) {
+            Node drive{p.label + L" (" + p.root.substr(0, 2) + L")", p.root, false, {}};
+            if (p.used >= 0 && format_bytes) drive.size = format_bytes(p.used);
+            const uint64_t id = add(std::move(drive));
+            nodes_[0].kids.push_back(id);
+        }
+        const DWORD drives = posed_.empty() ? GetLogicalDrives() : 0;
         for (int i = 0; i < 26; ++i) {
             if (!(drives & (1u << i))) continue;
             const std::wstring root = std::wstring(1, static_cast<wchar_t>(L'A' + i)) + L":\\";
@@ -336,6 +348,7 @@ void FolderTreeProvider::refresh_sizes() {
     for (auto& [id, n] : nodes_) {
         if (id == 0 || n.on_device) continue;  // no size is ever known for a device's folder
         if (n.path.size() == 3) {
+            if (!posed_.empty()) continue;
             // A drive: its used space, read again.
             const DriveProbe probe = probe_drive(n.path);
             if (probe.used >= 0 && format_bytes) n.size = format_bytes(probe.used);

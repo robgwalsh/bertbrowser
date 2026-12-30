@@ -10,14 +10,11 @@ namespace f = forms;
 
 SavedSidebar::SavedSidebar(MainView& main, core::Core& core) : StackPanel(Orientation::Vertical, 0.0f), main_(main), core_(core) {
     name = "SavedSidebar";
-    pad = 4;
-    style.bg = tok::SurfaceBackground;
-    // A hairline above each section's heading, as the original's sections had. Spec: MainWindow.xaml (the
-    // Border.Subtle rule over SAVED SEARCHES, WORKSPACES and BOOKMARKS).
+    style.bg = tok::ListBackground;  // the tree's, so each section is a heading row over its rows as DRIVES is
     auto rule = [&] {
         auto* r = emplace<Widget>();
         r->height = 1;
-        r->style.bg = tok::BorderSubtle;
+        r->style.bg = tok::BorderDefault;
         return r;
     };
     // The rows are links, not a choice: a click runs one and nothing stays selected or takes the keyboard, so
@@ -32,62 +29,67 @@ SavedSidebar::SavedSidebar(MainView& main, core::Core& core) : StackPanel(Orient
         list->keep_selection = false;
         list->hover = true;
     };
-    auto note = [&](const char* note_name) {
-        auto* t = f::text(*this, L"", tok::TextMuted, 11.0f);
-        t->name = note_name;
-        t->wrap = true;
-        t->set_visible(false);
-        return t;
+    constexpr float kLeft = 12.0f;  // where the headings, the rows' icons and the notes all start, as the tree's do
+    // A heading row between two rules, the size of DRIVES' own beside one pane.
+    auto section = [&](Section& s, const char* list_name) {
+        s.above = rule();
+        s.head = emplace<StackPanel>(Orientation::Horizontal, 4.0f);
+        s.head->height = 27;
+        s.head->pad = 3;
+        s.head->style.bg = tok::SurfaceBackground;
+        s.title = f::text(*s.head, L"", tok::TextMuted, 11.5f, 600);
+        s.title->name = std::string(list_name) + "Title";
+        s.title->inset_left = kLeft - s.head->pad;
+        s.title->flex = 1;
+        s.below = rule();
     };
-    auto make = [&](TextBlock*& title, f::ItemList*& list, const char* list_name) {
-        title = f::text(*this, L"", tok::TextMuted, 11.0f, 600);
-        title->name = std::string(list_name) + "Title";
-        list = emplace<f::ItemList>();
-        links(list, list_name);
+    auto rows = [&](Section& s, const char* list_name, const char* note_name) {
+        s.list = emplace<f::ItemList>();
+        links(s.list, list_name);
+        s.list->inset_left = kLeft;
+        s.note_box = emplace<StackPanel>(Orientation::Vertical, 0.0f);
+        s.note_box->pad = 5;
+        s.note_box->set_visible(false);
+        s.note = f::text(*s.note_box, L"", tok::TextMuted, 11.0f);
+        s.note->name = note_name;
+        s.note->wrap = true;
+        s.note->inset_left = kLeft - s.note_box->pad;
     };
-    search_rule_ = rule();
-    make(search_title_, search_list_, "SavedSearchesList");
-    search_empty_ = note("SavedSearchEmptyText");
+    section(search_, "SavedSearchesList");
+    rows(search_, "SavedSearchesList", "SavedSearchEmptyText");
     // WORKSPACES, with "+" beside it: saving the panes as they are is what the section is for.
-    space_rule_ = rule();
-    space_head_ = emplace<StackPanel>(Orientation::Horizontal, 4.0f);
-    space_title_ = f::text(*space_head_, L"", tok::TextMuted, 11.0f, 600);
-    space_title_->name = "WorkspacesListTitle";
-    space_title_->flex = 1;
-    space_add_ = f::button(*space_head_, L"", [this] { main_.execute_command(L"app.save-workspace"); }, 21);
+    section(space_, "WorkspacesList");
+    space_add_ = f::button(*space_.head, L"", [this] { main_.execute_command(L"app.save-workspace"); }, 21);
     space_add_->name = "SaveWorkspaceButton";
     space_add_->icon = &icons::Add;
     space_add_->style.bg = tok::SurfaceBackground;  // flat, as a toolbar button, until the pointer is on it
     space_add_->style.border = tok::SurfaceBackground;
     space_add_->tooltip = L"Save the current layout as a workspace";
     space_add_->height = 21;
-    space_list_ = emplace<f::ItemList>();
-    links(space_list_, "WorkspacesList");
-    space_empty_ = note("WorkspaceEmptyText");
-    rule();
-    make(bookmark_title_, bookmark_list_, "BookmarksList");
-    bookmark_empty_ = note("BookmarkEmptyText");
-    bookmark_title_->set_text(L"BOOKMARKS");
-    bookmark_list_->on_select = [this](int i) {
+    rows(space_, "WorkspacesList", "WorkspaceEmptyText");
+    section(bookmark_, "BookmarksList");
+    rows(bookmark_, "BookmarksList", "BookmarkEmptyText");
+    bookmark_.title->set_text(L"BOOKMARKS");
+    bookmark_.list->on_select = [this](int i) {
         if (i >= 0 && static_cast<size_t>(i) < bookmark_paths_.size()) open_bookmark(L"here", bookmark_paths_[static_cast<size_t>(i)]);
     };
-    bookmark_list_->on_context = [this](int i, Point at) { bookmark_menu(i, at); };
+    bookmark_.list->on_context = [this](int i, Point at) { bookmark_menu(i, at); };
     // Middle-click opens a bookmarked folder in a pane of its own, to the right. Spec: MainWindow (bookmark row).
-    bookmark_list_->on_middle = [this](int i) {
+    bookmark_.list->on_middle = [this](int i) {
         if (i >= 0 && static_cast<size_t>(i) < bookmark_paths_.size()) open_bookmark(L"pane-right", bookmark_paths_[static_cast<size_t>(i)]);
     };
     // A click runs it once; the second click of a double-click is a second click, as the original's mouse-up was.
-    search_list_->on_select = [this](int i) {
+    search_.list->on_select = [this](int i) {
         if (i >= 0 && static_cast<size_t>(i) < searches_.size()) run_search(searches_[static_cast<size_t>(i)], false);
     };
-    search_list_->on_middle = [this](int i) {
+    search_.list->on_middle = [this](int i) {
         if (i >= 0 && static_cast<size_t>(i) < searches_.size()) run_search(searches_[static_cast<size_t>(i)], true);
     };
-    search_list_->on_context = [this](int i, Point at) { search_menu(i, at); };
-    space_list_->on_select = [this](int i) {
+    search_.list->on_context = [this](int i, Point at) { search_menu(i, at); };
+    space_.list->on_select = [this](int i) {
         if (i >= 0 && static_cast<size_t>(i) < workspaces_.size()) main_.pick_list_item("workspaces", L"", workspaces_[static_cast<size_t>(i)]);
     };
-    space_list_->on_context = [this](int i, Point at) { workspace_menu(i, at); };
+    space_.list->on_context = [this](int i, Point at) { workspace_menu(i, at); };
 }
 
 void SavedSidebar::run_search(const std::wstring& search, bool new_tab) {
@@ -131,26 +133,20 @@ void SavedSidebar::workspace_menu(int row, Point at) {
     main_.show_context_menu(std::move(items), at);
 }
 
-void SavedSidebar::show_empty(f::ItemList& list, TextBlock& note, const wchar_t* text, bool empty) {
-    note.set_text(text);
-    note.set_visible(empty);
-    if (empty) list.height = 0;
+void SavedSidebar::show_empty(Section& s, const wchar_t* text, bool empty) {
+    s.note->set_text(text);
+    s.note_box->set_visible(empty);
+    if (empty) s.list->height = 0;
 }
 
-void SavedSidebar::fill(f::ItemList& list, TextBlock& title, const std::vector<std::wstring>& names, const wchar_t* heading,
-                        const wchar_t* empty, bool shown, const std::vector<std::wstring>& details, const std::vector<std::wstring>& tips,
-                        const IconData* icon) {
-    TextBlock* note = &title == space_title_ ? space_empty_ : search_empty_;
-    Widget* section_rule = &title == space_title_ ? space_rule_ : search_rule_;
-    title.set_visible(shown);
-    list.set_visible(shown);
-    if (section_rule) section_rule->set_visible(shown);
-    if (&title == space_title_ && space_head_) space_head_->set_visible(shown);
+void SavedSidebar::fill(Section& s, const std::vector<std::wstring>& names, const wchar_t* heading, const wchar_t* empty, bool shown,
+                        const std::vector<std::wstring>& details, const std::vector<std::wstring>& tips, const IconData* icon) {
+    for (Widget* w : std::initializer_list<Widget*>{s.above, s.head, s.below, s.list}) w->set_visible(shown);
     if (!shown) {
-        if (note) note->set_visible(false);
+        s.note_box->set_visible(false);
         return;
     }
-    title.set_text(heading);
+    s.title->set_text(heading);
     std::vector<f::ListEntry> entries;
     for (size_t i = 0; i < names.size(); ++i) {
         f::ListEntry e;
@@ -161,10 +157,10 @@ void SavedSidebar::fill(f::ItemList& list, TextBlock& title, const std::vector<s
         entries.push_back(std::move(e));
     }
     // Up to about eight rows, then it scrolls: a long list must not squeeze the drives out.
-    list.height = std::min(200.0f, 24.0f * static_cast<float>(entries.size()) + 2);
+    s.list->height = std::min(200.0f, 24.0f * static_cast<float>(entries.size()) + 2);
     const bool none = entries.empty();
-    list.set_entries(std::move(entries));
-    if (note) show_empty(list, *note, empty, none);
+    s.list->set_entries(std::move(entries));
+    show_empty(s, empty, none);
 }
 
 void SavedSidebar::fill_bookmarks(const json::Value& rows) {
@@ -190,10 +186,10 @@ void SavedSidebar::fill_bookmarks(const json::Value& rows) {
     }
     // Sized to its rows up to ten, then it scrolls, so a long list never pushes the tree off the sidebar.
     const size_t rows_shown = std::min<size_t>(entries.size(), 10);
-    bookmark_list_->height = 24.0f * static_cast<float>(rows_shown) + 2;
+    bookmark_.list->height = 24.0f * static_cast<float>(rows_shown) + 2;
     const bool none = entries.empty();
-    bookmark_list_->set_entries(std::move(entries));
-    show_empty(*bookmark_list_, *bookmark_empty_, L"Right-click a file or folder to bookmark it.", none);
+    bookmark_.list->set_entries(std::move(entries));
+    show_empty(bookmark_, L"Right-click a file or folder to bookmark it.", none);
 }
 
 void SavedSidebar::open_bookmark(const std::wstring& how, const std::wstring& path) {
@@ -252,9 +248,9 @@ void SavedSidebar::sync() {
     }
     if (sig == signature_) return;
     signature_ = sig;
-    fill(*search_list_, *search_title_, searches_, L"SAVED SEARCHES", L"Save a search from the search box to keep it here.",
+    fill(search_, searches_, L"SAVED SEARCHES", L"Save a search from the search box to keep it here.",
          st["savedSearchesPlacement"].str() == "sidebar", scopes, search_tips, &icons::Search);
-    fill(*space_list_, *space_title_, workspaces_, L"WORKSPACES", L"Save the current panes and tabs here, to switch back to them by name.",
+    fill(space_, workspaces_, L"WORKSPACES", L"Save the current panes and tabs here, to switch back to them by name.",
          st["workspacesPlacement"].str() == "sidebar", {}, shapes, &icons::SplitRight);
     fill_bookmarks(st["bookmarks"]);
     request_layout();

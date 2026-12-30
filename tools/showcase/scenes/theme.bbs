@@ -1,0 +1,12 @@
+go Q:\
+columns remove Modified
+tree-expand Q:\Photos
+split right Photos/Best of 2026
+thumbnails 0.35
+pane 1
+split down Projects/bertbrowser/src/app/gfx
+columns remove Modified
+pane 1
+focus FolderTree
+settle-thumbnails
+shot theme

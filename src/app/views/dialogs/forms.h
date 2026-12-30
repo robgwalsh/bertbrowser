@@ -69,6 +69,7 @@ public:
         style.border = tok::BorderSubtle;
     }
     float row_height = 26.0f;
+    float inset_left = 8.0f;  // before a row's picture or words
     std::vector<ListEntry> entries;
     int selected = -1;
     std::function<void(int)> on_select;    // a click or a key moved the selection

@@ -35,6 +35,7 @@ public:
     TreeView();
     float row_height = 22.0f;
     float indent = 16.0f;
+    static constexpr float kLeft = 6.0f;  // before the arrows' column: a folded top-level arrow is drawn 12 in
 
     uint64_t drop_id = 0;  // the folder a drag is hovering over (outlined); 0 for none
     std::function<void(uint64_t id)> on_select;

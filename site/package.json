@@ -1,0 +1,11 @@
+{
+  "name": "bertbrowser-site",
+  "private": true,
+  "scripts": {
+    "build": "pwsh -NoProfile -File ../tools/showcase.ps1",
+    "deploy": "npm run build && wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}

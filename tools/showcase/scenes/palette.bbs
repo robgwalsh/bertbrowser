@@ -1,0 +1,10 @@
+go Q:\
+columns remove Modified
+split right Photos/Best of 2026
+thumbnails 0.45
+pane 1
+palette
+palette type comp
+assert-palette-open
+settle-thumbnails
+shot palette

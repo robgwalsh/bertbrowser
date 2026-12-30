@@ -1,0 +1,11 @@
+tree-device Pixel 8
+enter Internal shared storage
+enter DCIM
+enter Camera
+columns remove Modified
+split right Photos/Best of 2026
+thumbnails 0.45
+pane 1
+assert-row PXL_20261110_183012345.jpg
+settle-thumbnails
+shot phone

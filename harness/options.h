@@ -24,6 +24,10 @@ struct Options {
     int busy_timeout_ms = 30000;
     bool keep_going = false;
     int width = 1400, height = 900;
+    unsigned dpi = 96;             // 192 captures at twice the size; `width`/`height` stay in 96ths
+    bool file_thumbnails = false;  // decode the pictures themselves rather than draw a stand-in
+    std::wstring drive_root, drive_label;  // the one drive the tree lists, instead of this machine's
+    int64_t drive_used = -1;
     std::wstring theme_id;
     std::wstring start_path;
     bool index = false;

@@ -626,6 +626,14 @@ pub unsafe extern "C" fn bb_harness_pose_indexer(app: *mut BbApp, state: BbStr) 
     })
 }
 
+/// Fills the index from `root` as an MFT pass would (entries and folder totals) and poses `root` as
+/// indexed. Only the harness's seams can be posed. Walks the folder on the calling thread.
+#[cfg(feature = "fixtures")]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bb_harness_seed_index(app: *mut BbApp, root: BbStr) -> BbStatus {
+    guard(|| Ok(app_of(app)?.app.harness_seed_index(&text_of(root))?))
+}
+
 /// `bertcut` poses BertCut, the video editor a video is handed to, as installed; `none`, as absent
 /// (which is how a run starts). Only the harness's launcher can be posed.
 #[cfg(feature = "fixtures")]

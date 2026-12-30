@@ -50,6 +50,10 @@ from you or appear over what you are doing.
   --keep-state        keep the state directory, to test restore across two runs
   --allow-outside     let destructive commands act outside the sandbox
   --size <WxH>        window size for captures  (default: 1400x900)
+  --dpi <n>           capture at this DPI        (default: 96; 192 doubles every picture's pixels)
+  --file-thumbnails   tiles show the pictures themselves (default: a generated stand-in)
+  --drive <spec>      the tree lists this one drive, not the machine's: <root>=<label>=<bytes used>
+                      (e.g. "Q:\=Data=812000000000")
   --theme <id>        start in a theme          (e.g. light-plus, nord)
   --start <path>      where the first tab opens (default: the sandbox)
   --index             build the MFT index in-process (not built in the native harness yet)
@@ -102,6 +106,22 @@ std::optional<Options> parse_options(int argc, wchar_t** argv, int& exit_code) {
                 if (x == std::wstring::npos) throw std::invalid_argument("--size wants WxH, got '" + to_utf8(v) + "'.");
                 o.width = std::stoi(v.substr(0, x));
                 o.height = std::stoi(v.substr(x + 1));
+            }
+            else if (a == L"--dpi") {
+                const int dpi = std::stoi(next("--dpi"));
+                if (dpi < 96 || dpi > 384) throw std::invalid_argument("--dpi wants 96 to 384.");
+                o.dpi = static_cast<unsigned>(dpi);
+            }
+            else if (a == L"--file-thumbnails") o.file_thumbnails = true;
+            else if (a == L"--drive") {
+                const std::wstring v = next("--drive");
+                const size_t first = v.find(L'='), last = v.rfind(L'=');
+                if (first != 3 || last == first || v[1] != L':' || v[2] != L'\\') {
+                    throw std::invalid_argument("--drive wants <root>=<label>=<bytes used>, got '" + to_utf8(v) + "'.");
+                }
+                o.drive_root = v.substr(0, first);
+                o.drive_label = v.substr(first + 1, last - first - 1);
+                o.drive_used = std::stoll(v.substr(last + 1));
             }
             else if (a == L"--theme") o.theme_id = next("--theme");
             else if (a == L"--start") o.start_path = fs::absolute(next("--start")).wstring();

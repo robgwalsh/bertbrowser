@@ -14,32 +14,32 @@ A [very fast and memory efficient](docs/performance.md) Windows file browser. Wr
 - **Tools** - Find duplicates, compare files and directories, track file system changes, and more!
 - **Customizable** - Customizable command palette, menus, toolbars, browser columns, context menus, themes; saved workspaces and searches.
 
+<!-- showcase:begin (written by tools/showcase.ps1) -->
 <table>
 <tr>
 <td width="50%" align="center" valign="top">
-<a href="docs/images/split-panes.png?raw=true"><img src="docs/images/split-panes.png" alt="Split panes with recursive folder sizes and thumbnail tiles (Dark+)"></a>
+<a href="docs/images/showcase/panes.png"><img src="docs/images/showcase/panes.png" alt="Three panes: folders with their sizes, a folder of source files, and a grid of photo thumbnails"></a><br>
+<sub>Split panes, tabs and real folder sizes</sub>
 </td>
 <td width="50%" align="center" valign="top">
-<a href="docs/images/search.png?raw=true"><img src="docs/images/search.png" alt="Query language with content search (Synthwave)"></a>
+<a href="docs/images/showcase/search.png"><img src="docs/images/showcase/search.png" alt="Search results for Rust files containing canonicalize, with each matching line highlighted"></a><br>
+<sub>Search names and contents together</sub>
 </td>
 </tr>
 <tr>
-<td align="center" valign="top">
-<a href="docs/images/compare.png?raw=true"><img src="docs/images/compare.png" alt="Comparing two folders side by side (Light+)"></a>
+<td width="50%" align="center" valign="top">
+<a href="docs/images/showcase/disk-usage.png"><img src="docs/images/showcase/disk-usage.png" alt="Disk usage window with a treemap of the drive and a list of its largest files"></a><br>
+<sub>See what is using the space</sub>
 </td>
-<td align="center" valign="top">
-<a href="docs/images/preview-pane.png?raw=true"><img src="docs/images/preview-pane.png" alt="Preview pane with syntax highlighting (Monokai)"></a>
-</td>
-</tr>
-<tr>
-<td align="center" valign="top">
-<a href="docs/images/disk-usage.png?raw=true"><img src="docs/images/disk-usage.png" alt="Disk usage treemap (Dracula)"></a>
-</td>
-<td align="center" valign="top">
-<a href="docs/images/command-palette.png?raw=true"><img src="docs/images/command-palette.png" alt="Command palette (Cobalt2)"></a>
+<td width="50%" align="center" valign="top">
+<a href="docs/images/showcase/photo.png"><img src="docs/images/showcase/photo.png" alt="A photo of an arctic fox in the preview pane with its editable metadata below"></a><br>
+<sub>Preview a photo and edit its details</sub>
 </td>
 </tr>
 </table>
+<!-- showcase:end -->
+
+**[See everything it does](https://bertbrowser.smileysmazehunt.com)**
 
 ## Install
 

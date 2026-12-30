@@ -1,0 +1,16 @@
+# Runs before every scene: the demo drive indexed, and a sidebar somebody has been using.
+index-seed Q:\
+go Q:\
+search ext:md
+save-search Notes
+search ext:mp4;mov
+save-search All video
+search size:>1gb
+save-search Over 1 GB
+clear-search
+tree-expand Q:\Projects
+tree-menu-run Bookmark on Projects/field-notes
+tree-menu-run Bookmark on Photos/Best of 2026
+save-workspace Photo sorting
+save-workspace Website
+tree-expand Q:\Projects off

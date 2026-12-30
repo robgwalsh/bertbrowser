@@ -54,6 +54,13 @@ public:
     };
     // True when the rows changed. Spec: FolderTreeViewModel (the portable devices).
     bool set_devices(const std::vector<DeviceRow>& devices);
+    // The drives listed instead of this machine's, for a capture that must not show them: each root ("Q:\\"), its
+    // label and the space it says it uses. Forgets everything read so far.
+    struct PosedDrive {
+        std::wstring root, label;
+        int64_t used = -1;
+    };
+    void pose_drives(std::vector<PosedDrive> drives);
     // The device's own row (not one of its storages).
     bool is_device(uint64_t node) const;
     // A device or one of its storages: a `::mtp\` path, never read from disk here.
@@ -123,6 +130,7 @@ private:
     void filter(Node& n) const;
     void fill_sizes(const std::vector<uint64_t>& ids) const;
 
+    std::vector<PosedDrive> posed_;
     ShellIcons* icons_;
     bool show_hidden_ = false;
     mutable bool sync_ = false;  // load in place (a reveal, a reload) rather than on a worker

@@ -562,6 +562,10 @@ public:
     // Where tile thumbnails come from: the shell (the product) or a generator (the harness).
     void set_thumbnail_source(ThumbSource s);
     ThumbSource thumbnail_source() const { return thumb_source_; }
+    // One drive in the tree instead of this machine's (a capture's); before `start`.
+    void pose_drive(const std::wstring& root, const std::wstring& label, int64_t used);
+    // The tree's folder sizes read again (a script has just put some in the core's cache).
+    void refresh_tree_sizes();
     // Re-reads the keymap into the tooltips that name a key.
     void refresh_tooltips();
     // A list row (a drive, a workspace, a saved search) was picked from a menu or toolbar.

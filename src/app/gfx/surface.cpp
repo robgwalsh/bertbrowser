@@ -138,7 +138,11 @@ bool BitmapSurface::write_png(const std::wstring& path, const RECT* region) {
         }
         px = std::move(cropped);
     }
-    IWICImagingFactory* wic = dev_.wic();
+    return write_pixels_png(dev_, path, out_w, out_h, px);
+}
+
+bool write_pixels_png(GfxDevice& dev, const std::wstring& path, UINT w, UINT h, std::vector<uint8_t>& px) {
+    IWICImagingFactory* wic = dev.wic();
     if (!wic) {
         return false;
     }
@@ -157,10 +161,10 @@ bool BitmapSurface::write_png(const std::wstring& path, const RECT* region) {
     if (!frame || FAILED(frame->Initialize(nullptr))) {
         return false;
     }
-    frame->SetSize(out_w, out_h);
+    frame->SetSize(w, h);
     WICPixelFormatGUID pf = GUID_WICPixelFormat32bppPBGRA;
     frame->SetPixelFormat(&pf);
-    if (FAILED(frame->WritePixels(out_h, out_w * 4, static_cast<UINT>(px.size()), px.data()))) {
+    if (FAILED(frame->WritePixels(h, w * 4, static_cast<UINT>(px.size()), px.data()))) {
         return false;
     }
     frame->Commit();

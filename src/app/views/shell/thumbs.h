@@ -19,7 +19,9 @@ namespace bb::views {
 
 constexpr UINT WM_BB_THUMBS = WM_APP + 3;
 
-enum class ThumbSource { Shell, Generated };
+// Files: decoded from the picture itself, with no shell handler and nothing left in Windows' thumbnail cache; a
+// file that is not a picture keeps its icon. For the showcase captures.
+enum class ThumbSource { Shell, Generated, Files };
 
 // What the core says of a phone picture's thumbnail: a file to decode, not yet, or never.
 struct DeviceThumbAnswer {

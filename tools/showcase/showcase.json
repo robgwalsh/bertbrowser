@@ -1,0 +1,274 @@
+{
+  "groups": [
+    {
+      "id": "browse",
+      "title": "Browse"
+    },
+    {
+      "id": "find",
+      "title": "Find anything"
+    },
+    {
+      "id": "preview",
+      "title": "Preview and edit"
+    },
+    {
+      "id": "tools",
+      "title": "Built-in tools"
+    },
+    {
+      "id": "safe",
+      "title": "Safe file operations"
+    },
+    {
+      "id": "yours",
+      "title": "Make it yours"
+    }
+  ],
+  "themes": [
+    "dark-plus",
+    "light-plus",
+    "tokyo-night",
+    "synthwave",
+    "dracula",
+    "nord",
+    "gruvbox-dark",
+    "catppuccin-latte",
+    "rose-pine",
+    "matrix",
+    "solarized-light",
+    "night-owl"
+  ],
+  "scenes": [
+    {
+      "id": "panes", "nav": "Panes and folder sizes",
+      "group": "browse",
+      "theme": "tokyo-night",
+      "size": "1440x900",
+      "title": "Split panes, tabs and real folder sizes",
+      "caption": "Split the window as often as you like, with tabs in every pane. Folders show their total size, just like files.",
+      "alt": "Three panes: folders with their sizes, a folder of source files, and a grid of photo thumbnails",
+      "highlight": 1
+    },
+    {
+      "id": "search", "nav": "Names and contents",
+      "group": "find",
+      "theme": "synthwave",
+      "size": "1440x900",
+      "title": "Search names and contents together",
+      "caption": "Filter by type, size, date or the text inside. Matching lines appear right in the results.",
+      "alt": "Search results for Rust files containing canonicalize, with each matching line highlighted",
+      "highlight": 2
+    },
+    {
+      "id": "disk-usage", "nav": "Disk usage",
+      "group": "tools",
+      "theme": "dracula",
+      "size": "1440x900",
+      "title": "See what is using the space",
+      "caption": "A map of any folder or drive, drawn from sizes the index already has. Click a block to go in.",
+      "alt": "Disk usage window with a treemap of the drive and a list of its largest files",
+      "highlight": 3
+    },
+    {
+      "id": "photo", "nav": "Photos and metadata",
+      "group": "preview",
+      "theme": "rose-pine-dawn",
+      "size": "1440x900",
+      "title": "Preview a photo and edit its details",
+      "caption": "The side pane shows the picture and its metadata. Change the title, tags or date and undo it if you change your mind.",
+      "alt": "A photo of an arctic fox in the preview pane with its editable metadata below",
+      "highlight": 4
+    },
+    {
+      "id": "tiles", "nav": "Thumbnails",
+      "group": "browse",
+      "theme": "night-owl",
+      "size": "1440x900",
+      "title": "Thumbnails that keep up",
+      "caption": "Slide from a compact list to large tiles. Folders with thousands of pictures stay smooth.",
+      "alt": "Large photo thumbnails in a grid"
+    },
+    {
+      "id": "flat", "nav": "Flat view",
+      "group": "browse",
+      "theme": "one-dark-pro",
+      "size": "1440x900",
+      "title": "Flatten a folder",
+      "caption": "Ctrl+B lists every file below a folder in one place, ready to sort.",
+      "alt": "Every file in the Videos folder and its subfolders in one list, largest first"
+    },
+    {
+      "id": "archive", "nav": "Archives",
+      "group": "browse",
+      "theme": "nord",
+      "size": "1440x900",
+      "title": "Open archives like folders",
+      "caption": "Browse, preview and edit inside zip, 7z, tar and rar without extracting.",
+      "alt": "The contents of a zip file listed like an ordinary folder"
+    },
+    {
+      "id": "phone", "nav": "Phones and cameras",
+      "group": "browse",
+      "theme": "ayu-mirage",
+      "size": "1440x900",
+      "title": "Browse phones and cameras",
+      "caption": "Connected devices appear beside your drives, with fast listings and thumbnails.",
+      "alt": "A phone's camera folder open in the file list"
+    },
+    {
+      "id": "whole-pc", "nav": "Whole PC",
+      "group": "find",
+      "theme": "cobalt2",
+      "size": "1440x900",
+      "title": "Search the whole PC as you type",
+      "caption": "The index follows every change on disk, so results are instant and current.",
+      "alt": "Whole-PC search results for fox across several folders"
+    },
+    {
+      "id": "saved-search", "nav": "Saved searches",
+      "group": "find",
+      "theme": "everforest-dark",
+      "size": "1440x900",
+      "title": "Keep the searches you repeat",
+      "caption": "Save any search to the sidebar and run it with one click.",
+      "alt": "Saved searches in the sidebar with one of them open"
+    },
+    {
+      "id": "palette", "nav": "Command palette",
+      "group": "find",
+      "theme": "catppuccin-mocha",
+      "size": "1440x900",
+      "title": "Every command, a few keys away",
+      "caption": "Find any command, folder or setting by name, with its shortcut beside it.",
+      "alt": "The command palette open over the file list, with matching commands"
+    },
+    {
+      "id": "code", "nav": "Code",
+      "group": "preview",
+      "theme": "monokai",
+      "size": "1440x900",
+      "title": "Read code without opening an editor",
+      "caption": "Syntax highlighting for dozens of languages, right in the side pane.",
+      "alt": "A Rust source file with syntax highlighting in the preview pane"
+    },
+    {
+      "id": "hex", "nav": "Raw bytes",
+      "group": "preview",
+      "theme": "matrix",
+      "size": "1440x900",
+      "title": "Look at the raw bytes",
+      "caption": "Switch any file to a hex view.",
+      "alt": "A photo's bytes shown as hex and text"
+    },
+    {
+      "id": "rename", "nav": "Bulk rename",
+      "group": "preview",
+      "theme": "solarized-dark",
+      "size": "1440x900",
+      "title": "Rename in bulk, see it first",
+      "caption": "Number, replace, change case or build names from photo and music tags. Every new name is shown before anything happens.",
+      "alt": "The rename dialog with its options open and a preview of each new name"
+    },
+    {
+      "id": "duplicates", "nav": "Duplicates",
+      "group": "tools",
+      "theme": "gruvbox-dark",
+      "size": "1440x900",
+      "title": "Find duplicates by content",
+      "caption": "Files are matched by what is inside them, so the names do not matter.",
+      "alt": "The duplicates window with groups of identical photos"
+    },
+    {
+      "id": "compare", "nav": "Compare folders",
+      "group": "tools",
+      "theme": "light-plus",
+      "size": "1440x900",
+      "title": "Compare and sync folders",
+      "caption": "See what is new, changed or missing on each side, then sync one way in a click.",
+      "alt": "Two versions of a project folder side by side with differences coloured"
+    },
+    {
+      "id": "diff", "nav": "Compare files",
+      "group": "tools",
+      "theme": "tokyo-night",
+      "size": "1440x900",
+      "title": "See exactly what changed",
+      "caption": "Compare two text files line by line, or two binaries byte by byte.",
+      "alt": "A line by line comparison of two style sheets"
+    },
+    {
+      "id": "checksums", "nav": "Checksums",
+      "group": "tools",
+      "theme": "solarized-light",
+      "size": "1440x900",
+      "title": "Check a download",
+      "caption": "Compute and verify CRC-32, MD5, SHA-1 and SHA-2 hashes, or check a whole checksum file.",
+      "alt": "Checksums for several photos"
+    },
+    {
+      "id": "changes", "nav": "What changed",
+      "group": "tools",
+      "theme": "nord",
+      "size": "1440x900",
+      "title": "See what changed on your PC",
+      "caption": "An optional timeline of files created, edited, renamed and deleted. Off until you turn it on.",
+      "alt": "The What changed window with a list of recent file changes"
+    },
+    {
+      "id": "transfer", "nav": "Transfer queue",
+      "group": "safe",
+      "theme": "one-dark-pro",
+      "size": "1440x900",
+      "title": "Copies that queue up",
+      "caption": "Pause, reorder or cancel transfers while you carry on browsing.",
+      "alt": "The transfer window with one copy running and others waiting"
+    },
+    {
+      "id": "conflicts", "nav": "Name conflicts",
+      "group": "safe",
+      "theme": "catppuccin-latte",
+      "size": "1440x900",
+      "title": "Decide file by file",
+      "caption": "When names clash, compare both versions and choose for each one. Matching folders are merged.",
+      "alt": "The conflicts dialog with a choice beside each file"
+    },
+    {
+      "id": "undo", "nav": "Undo history",
+      "group": "safe",
+      "theme": "ayu-mirage",
+      "size": "1440x900",
+      "title": "Undo almost anything",
+      "caption": "Moves, renames, deletes, edits and syncs share one history. Step back as far as you need.",
+      "alt": "The undo history window with several recent operations",
+      "writes": true
+    },
+    {
+      "id": "bars", "nav": "Menus and toolbars",
+      "group": "yours",
+      "theme": "cobalt2",
+      "size": "1440x900",
+      "title": "Arrange the menus and toolbars",
+      "caption": "Put any command in the menus or on a toolbar, and save arrangements by name.",
+      "alt": "The Menus and toolbars settings page"
+    },
+    {
+      "id": "keyboard", "nav": "Shortcuts",
+      "group": "yours",
+      "theme": "dracula",
+      "size": "1440x900",
+      "title": "Set your own shortcuts",
+      "caption": "Every command can have the keys you want.",
+      "alt": "The Keyboard settings page listing commands and their shortcuts"
+    },
+    {
+      "id": "context-menu", "nav": "Right-click menu",
+      "group": "yours",
+      "theme": "everforest-dark",
+      "size": "1440x900",
+      "title": "Tidy the right-click menu",
+      "caption": "Reorder or hide entries, including the ones other programs add.",
+      "alt": "The Context menu settings page with a preview of the menu"
+    }
+  ]
+}

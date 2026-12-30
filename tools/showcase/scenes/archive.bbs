@@ -1,0 +1,9 @@
+go Backups
+enter field-notes 1.4.zip
+assert-inside-archive
+side-pane preview
+select index.html
+settle-preview
+assert-preview text
+settle-thumbnails
+shot archive

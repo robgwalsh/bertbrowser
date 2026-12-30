@@ -98,7 +98,7 @@ Rect TreeView::row_rect(size_t row) const {
 
 Rect TreeView::chevron_rect(size_t row) const {
     const Rect rr = row_rect(row);
-    const float x = rr.l + 4.0f + static_cast<float>(rows_[row].depth) * indent;
+    const float x = rr.l + kLeft + static_cast<float>(rows_[row].depth) * indent;
     return {x, rr.t, x + 16.0f, rr.b};
 }
 
@@ -224,7 +224,7 @@ bool TreeView::on_context_key() {
         invalidate();
     }
     const Rect r = row_rect(row);
-    const float x = std::min(r.r - 8.0f, r.l + 4.0f + static_cast<float>(rows_[row].depth) * indent + 40.0f);
+    const float x = std::min(r.r - 8.0f, r.l + kLeft + static_cast<float>(rows_[row].depth) * indent + 40.0f);
     on_context(selected_, Point{x, (r.t + r.b) * 0.5f});
     return true;
 }

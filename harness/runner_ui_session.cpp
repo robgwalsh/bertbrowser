@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cwctype>
 #include <filesystem>
 #include <fstream>
@@ -221,6 +222,51 @@ void Runner::install_ui_dialogs() {
         win.render();
         if (!win.bitmap()) throw AssertionError("the " + to_utf8(kind) + " window is not drawing into a bitmap.");
         write_shot(*win.bitmap(), name.empty() ? L"window-" + lower(kind) : name);
+    };
+    // window-over <kind> [name] -- the open tool window in front of the main one, centred and with a shadow, as it
+    // sits on a desktop. The two are separate windows, so no `shot` has both.
+    verbs_[L"window-over"] = [this](const std::wstring& r) {
+        auto [kind, name] = split_first(require(r, "window-over"));
+        s_.settle(250);
+        bb::views::ToolWindow* w = s_.view().tool_window(lower(kind));
+        if (!w) throw AssertionError("the " + to_utf8(kind) + " window is not open.");
+        auto& front = w->window();
+        front.root().invalidate_all();
+        front.render();
+        s_.window().render();
+        std::vector<uint8_t> back, over;
+        if (!front.bitmap() || !s_.window().bitmap() || front.bitmap()->is_flat() || !front.bitmap()->read_pixels(over) ||
+            !s_.window().bitmap()->read_pixels(back)) {
+            throw AssertionError("the " + to_utf8(kind) + " window rendered nothing.");
+        }
+        const int bw = static_cast<int>(s_.window().bitmap()->width_px()), bh = static_cast<int>(s_.window().bitmap()->height_px());
+        const int fw = static_cast<int>(front.bitmap()->width_px()), fh = static_cast<int>(front.bitmap()->height_px());
+        if (fw > bw || fh > bh) throw AssertionError("the " + to_utf8(kind) + " window is bigger than the main one; ask for a larger --size.");
+        const int x0 = (bw - fw) / 2, y0 = (bh - fh) / 2;
+        const float reach = 36.0f * s_.window().bitmap()->scale();
+        const int drop = static_cast<int>(reach / 4);  // the light is above
+        for (int y = 0; y < bh; ++y) {
+            for (int x = 0; x < bw; ++x) {
+                uint8_t* p = &back[(static_cast<size_t>(y) * bw + x) * 4];
+                if (x >= x0 && x < x0 + fw && y >= y0 && y < y0 + fh) {
+                    std::copy_n(&over[(static_cast<size_t>(y - y0) * fw + (x - x0)) * 4], 4, p);
+                    continue;
+                }
+                const float dx = static_cast<float>(std::max({x0 - x, x - (x0 + fw - 1), 0}));
+                const float dy = static_cast<float>(std::max({y0 + drop - y, y - (y0 + drop + fh - 1), 0}));
+                const float shade = 1.0f - std::min(1.0f, std::sqrt(dx * dx + dy * dy) / reach);
+                const float keep = 1.0f - 0.5f * shade * shade;
+                for (int c = 0; c < 3; ++c) p[c] = static_cast<uint8_t>(static_cast<float>(p[c]) * keep);
+            }
+        }
+        std::wstring file = name.empty() ? L"over-" + lower(kind) : name;
+        if (file.size() < 4 || _wcsicmp(file.c_str() + file.size() - 4, L".png") != 0) file += L".png";
+        const fs::path path = o_.out_dir / file;
+        ++shots_;
+        if (!bb::gfx::write_pixels_png(s_.resources().dev, path.wstring(), bw, bh, back)) {
+            throw std::runtime_error("could not write " + to_utf8(path.wstring()));
+        }
+        say("SHOT " + to_utf8(path.wstring()));
     };
     // window-close <kind> -- closes a tool window as its caption's close button would.
     verbs_[L"window-close"] = [this](const std::wstring& r) {

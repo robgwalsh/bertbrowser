@@ -2121,6 +2121,40 @@ fn a_running_helpers_usage_is_rows_and_a_stopped_one_has_none() {
     assert_eq!("not-applicable", index["presence"]);
 }
 
+/// `index-seed` leaves what an MFT pass would: whole-PC search answers, and every folder (the root and an
+/// empty one included) has a total that counts what is nested in it.
+#[test]
+fn a_seeded_index_answers_whole_pc_search_and_folder_sizes() {
+    let f = Fixture::new();
+    let root = f.root.join("seeded");
+    std::fs::create_dir_all(root.join("a").join("deep")).unwrap();
+    std::fs::create_dir_all(root.join("empty")).unwrap();
+    std::fs::write(root.join("top.bin"), [0u8; 10]).unwrap();
+    std::fs::write(root.join("a").join("zebrafish.bin"), [0u8; 200]).unwrap();
+    std::fs::write(root.join("a").join("deep").join("c.bin"), [0u8; 3000]).unwrap();
+
+    f.app.harness_seed_index(root.to_str().unwrap()).unwrap();
+    f.settle();
+
+    assert_eq!(true, json(&f.app.index_json())["anyIndexed"]);
+    let cache = bb_core::data::DirSizeRepository::new(std::sync::Arc::new(bb_core::data::Db::new(
+        f.data.join("bertbrowser.db"),
+    )));
+    let total = |p: std::path::PathBuf| {
+        let r = cache.get(p.to_str().unwrap()).unwrap().unwrap();
+        (r.size_bytes, r.file_count, r.dir_count)
+    };
+    assert_eq!((3210, 3, 3), total(root.clone()));
+    assert_eq!((3200, 2, 1), total(root.join("a")));
+    assert_eq!((3000, 1, 0), total(root.join("a").join("deep")));
+    assert_eq!((0, 0, 0), total(root.join("empty")));
+
+    f.app.set_search(f.tab, "zebrafish", true).unwrap();
+    f.settle();
+    assert!(f.status().starts_with("1 result"), "{}", f.status());
+    assert!(f.status().ends_with("indexed"), "{}", f.status());
+}
+
 #[test]
 fn the_declined_index_offers_then_fails_then_offers_again() {
     let f = Fixture::with(|c| c.index_declined = true);

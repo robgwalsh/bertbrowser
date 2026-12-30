@@ -37,8 +37,9 @@ std::vector<std::wstring> dialog_kinds();
 std::unique_ptr<ui::Widget> build_dialog(const std::wstring& kind, DialogContext ctx);
 
 // Lays a dialog's card out at its natural size inside a scratch root (nothing of the window shows) and
-// paints it to a bitmap.
-std::unique_ptr<gfx::BitmapSurface> render_dialog_detached(gfx::Resources& res, std::unique_ptr<ui::Widget> card);
+// paints it to a bitmap, at `scale` pixels to the dip.
+std::unique_ptr<gfx::BitmapSurface> render_dialog_detached(gfx::Resources& res, std::unique_ptr<ui::Widget> card,
+                                                           float scale = 1.0f);
 
 // The layer that shows one dialog over the window: a scrim, the card centred, Esc closes it.
 class DialogLayer : public ui::Widget {

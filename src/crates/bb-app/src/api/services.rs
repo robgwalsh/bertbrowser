@@ -974,6 +974,17 @@ impl App {
         Ok(())
     }
 
+    /// The harness's `index-seed`: fills the index from `root` as an MFT pass would, and reports it as
+    /// indexed. Refused outside a harness build of the app, whose index is real.
+    pub fn harness_seed_index(&self, root: &str) -> AppResult<()> {
+        let probes = self
+            .probes()
+            .ok_or_else(|| AppError::Invalid("index-seed needs the harness's seams".into()))?;
+        let key = self.inner.seed_index(root)?;
+        probes.index.pose_indexed(&key);
+        Ok(())
+    }
+
     /// The harness's `pose-installed`: poses BertCut as installed, or as absent. A run starts with
     /// it absent whatever the machine has, so no script depends on the developer's own installs.
     pub fn harness_pose_bertcut(&self, installed: bool) -> AppResult<()> {

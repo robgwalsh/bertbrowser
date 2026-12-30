@@ -1,0 +1,5 @@
+gsearch site.css
+assert-count 2
+select-all
+dialog compare-files diff
+assert-compare-files Different

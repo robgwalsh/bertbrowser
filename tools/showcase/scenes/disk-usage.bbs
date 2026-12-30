@@ -1,0 +1,10 @@
+go Q:\
+columns remove Modified
+split right Photos/Best of 2026
+thumbnails 0.45
+pane 1
+live-dialogs on
+run tools.disk-usage
+assert-window disk-usage
+settle 300
+window-over disk-usage disk-usage

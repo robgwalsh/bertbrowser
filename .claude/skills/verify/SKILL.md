@@ -159,7 +159,9 @@ tab-dragging <gap>          poses the strip's insertion line at a gap (0 is befo
 split right|down [path] | closepane | pane <n>
 
 search <text>               this folder's box, debounce and search waited out
-gsearch <text>              the header's whole-PC box (needs --index)
+gsearch <text>              the header's whole-PC box (needs index-seed first)
+index-seed <folder>         crawls the folder into the run's own index and totals its folders, so whole-PC
+                            search, folder sizes and disk usage answer for it. No indexer runs
 clear-search
 
 save-search <name> [current|folder|pc]
@@ -392,6 +394,7 @@ assert-window <kind>|none   which tool windows are open. disk-usage, duplicates,
                             windows of their own (parked with the main one), not dialog cards: the
                             folders stay live behind them. Open one with `live-dialogs on` + `run`
 window-shot <kind> [name]   PNG of an open tool window, caption and all
+window-over <kind> [name]   the same window in front of the main one, as on a desktop
 window-close <kind>         closes a tool window as its close button would
 window-key <chord>          posts the key to the window (down and up, modifiers held), so it meets the
                             window's own handling first - a dialog's Esc/Enter, a focused box - where
@@ -595,7 +598,9 @@ Options: `--script <path>` · `-c "<cmds; ...>"` · `--out <dir>` · `--sandbox 
 `--keep-state` · `--allow-outside` · `--size WxH` · `--theme <id>` · `--start <path>` · `--index`
 (accepted and ignored: the native harness has no index service yet) · `--index-declined` (poses the
 declined elevation prompt the index banner reacts to) · `--timeout <sec>` · `--busy-timeout <ms>` ·
-`--keep-going` · `--verbose` · `--bench-out <file>` (append `time`/`mem` samples as JSON lines, plus the
+`--keep-going` · `--verbose` · `--dpi <n>` (96 to 384; captures are that much sharper) · `--file-thumbnails`
+(tiles show the pictures themselves instead of generated discs) · `--drive "Q:\=Data=<bytes used>"` (the tree
+lists this drive and none of the machine's own) · `--bench-out <file>` (append `time`/`mem` samples as JSON lines, plus the
 session's own startup as `startup.hosted`; what `bb-bench ui` reads). `--help` prints them all.
 
 Element names, which `shot` and the `assert-visible`/`assert-hidden` verbs take: window-level are
@@ -633,8 +638,8 @@ did not change.
   `state`, never a screenshot.
 - **The MFT indexer does not run.** It reads every NTFS volume's master file table - minutes of disk on
   a machine someone is using - and needs administrator rights the harness does not request.
-  `--index` is accepted and ignored for now; `gsearch` says so rather than reporting an empty result as a
-  finding, and `--index-declined` poses the "user said no" state for the banner. `pose-indexer running`
+  `--index` is accepted and ignored for now; `gsearch` refuses rather than reporting an empty result as a
+  finding, until `index-seed` has crawled a folder in its place, and `--index-declined` poses the "user said no" state for the banner. `pose-indexer running`
   poses a helper that is up, for what follows one (`tools/ui/indexer-usage.bbs`).
 
 ## Recipes

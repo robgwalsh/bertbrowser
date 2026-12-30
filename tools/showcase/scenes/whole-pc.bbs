@@ -1,0 +1,9 @@
+go Q:\
+gsearch fox
+columns remove Modified
+assert-row Wild fox.jpg
+side-pane preview
+select Watchful fox.jpg
+settle-preview
+settle-thumbnails
+shot whole-pc

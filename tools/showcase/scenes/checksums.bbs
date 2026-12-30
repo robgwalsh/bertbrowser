@@ -1,0 +1,4 @@
+checksum-algorithms Md5,Sha256
+go Photos/Space
+select-all
+dialog checksum checksums

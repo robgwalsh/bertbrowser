@@ -344,25 +344,37 @@ void TabView::apply_icon_size() {
     request_layout();
 }
 
+namespace {
+// The magnifier: only its picture, under the pointer too, so the box is one colour whatever that colour is.
+class SearchGlyph : public Button {
+public:
+    void paint(PaintContext& pc) override {
+        const Rect at = Rect::xywh(bounds.l + (bounds.width() - icon_px) / 2, bounds.t + (bounds.height() - icon_px) / 2, icon_px, icon_px);
+        ui::Icon::draw(pc, *icon, at, flags.enabled ? tok::TextSecondary : tok::TextMuted, geo_, gen_);
+    }
+
+private:
+    ui::ComPtr<ID2D1PathGeometry> geo_;
+    uint32_t gen_ = 0;
+};
+}  // namespace
+
 SearchField::SearchField(std::function<void()> clear, std::function<void()> save) : Edit(false) {
-    auto make = [this](const IconData& icon, const wchar_t* tip, std::function<void()> click) {
-        auto* b = emplace<Button>();
+    auto make = [this](Button* b, const IconData& icon, const wchar_t* tip, std::function<void()> click) {
         b->icon = &icon;
         b->tooltip = tip;
-        b->style.bg = tok::InputBackground;
-        b->style.border = tok::InputBackground;
-        b->style.fg = tok::TextSecondary;
+        b->flat = true;  // the box's own colour shows through
         b->flags.tab_stop = false;
         b->flags.focusable = false;
         b->on_click = std::move(click);
         b->set_visible(false);
         return b;
     };
-    save_ = make(icons::Save, L"Save this search\u2026", std::move(save));
-    clear_ = make(icons::Dismiss, L"Clear search (Esc)", std::move(clear));
+    save_ = make(emplace<Button>(), icons::Save, L"Save this search\u2026", std::move(save));
+    clear_ = make(emplace<Button>(), icons::Dismiss, L"Clear search (Esc)", std::move(clear));
     // The magnifier at the left; a click on it is a click into the box. Spec: DirectoryTabView.xaml,
     // MainWindow.xaml (the search glyph).
-    glyph_ = make(icons::Search, L"", [this] {
+    glyph_ = make(emplace<SearchGlyph>(), icons::Search, L"", [this] {
         if (root()) root()->set_focus(this);
     });
     glyph_->set_visible(true);

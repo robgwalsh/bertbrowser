@@ -1,0 +1,12 @@
+go Projects/field-notes
+columns remove Modified
+columns remove Type
+split right Backups/field-notes
+columns remove Modified
+columns remove Type
+pane 1
+compare
+assert-visible CompareBanner
+focus FolderTree
+settle-thumbnails
+shot compare
