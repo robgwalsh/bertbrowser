@@ -155,7 +155,8 @@ void TitleBar::paint(PaintContext& pc) {
         pc.text(title, Rect{bounds.l + 12, bounds.t, bounds.r - 150, bounds.b}, font,
                 active ? tok::TitleBarForeground : tok::TitleBarInactiveForeground);
     }
-    pc.line({bounds.l, bounds.b - 0.5f}, {bounds.r, bounds.b - 0.5f}, tok::TitleBarBorder);
+    // In the colour of the tabs' and panes' rules, which run into it; TitleBarBorder is the window's own frame.
+    pc.line({bounds.l, bounds.b - 0.5f}, {bounds.r, bounds.b - 0.5f}, tok::BorderDefault);
 }
 
 // ---- status bar --------------------------------------------------------------------------------------
@@ -405,9 +406,6 @@ void TabStrip::paint(PaintContext& pc) {
         const Rect r = tab_rect(i);
         gap_l = std::max(r.l, bounds.l);
         gap_r = std::min(r.r, tabs_right());
-        // Its two sides, so it reads as the top of the page below rather than a swatch on the strip.
-        if (r.l >= bounds.l) pc.fill(Rect{r.l, r.t, r.l + 1.0f, r.b}, tok::BorderDefault);
-        if (r.r <= tabs_right()) pc.fill(Rect{r.r - 1.0f, r.t, r.r, r.b}, tok::BorderDefault);
     }
     const float y = bounds.b - 0.5f;
     if (gap_r <= gap_l) {
@@ -440,8 +438,8 @@ float TabStrip::tab_width(size_t i) const {
 }
 
 float TabStrip::tabs_width() const {
-    float w = 0;
-    for (size_t i = 0; i < tabs_.size(); ++i) w += tab_width(i) + 2;
+    float w = lead();
+    for (size_t i = 0; i < tabs_.size(); ++i) w += tab_width(i) + kRule;
     return w;
 }
 
@@ -459,15 +457,15 @@ void TabStrip::reveal_active() {
         if (!tabs_[i].active) continue;
         const Rect r = tab_rect(i);
         const float right = bounds.r - kButtons - 4;
-        if (r.l < bounds.l) scroll_ -= bounds.l - r.l;
-        else if (r.r > right) scroll_ += r.r - right;
+        if (r.l - kRule < bounds.l) scroll_ -= bounds.l - (r.l - kRule);
+        else if (r.r + kRule > right) scroll_ += r.r + kRule - right;
     }
     clamp_scroll();
 }
 
 Rect TabStrip::tab_rect(size_t i) const {
-    float x = bounds.l - scroll_;
-    for (size_t k = 0; k < i && k < tabs_.size(); ++k) x += tab_width(k) + 2;
+    float x = bounds.l + lead() - scroll_;
+    for (size_t k = 0; k < i && k < tabs_.size(); ++k) x += tab_width(k) + kRule;
     return Rect{x, bounds.t, x + (i < tabs_.size() ? tab_width(i) : 0), bounds.b};
 }
 
@@ -503,9 +501,10 @@ void TabStrip::paint_tabs(PaintContext& pc) {
         const Token x = t.active || hot ? fg : tok::TextMuted;
         pc.line({cx - 4, cy - 4}, {cx + 4, cy + 4}, x);
         pc.line({cx + 4, cy - 4}, {cx - 4, cy + 4}, x);
-        if (t.active) {
-            pc.fill(Rect{r.l, r.t, r.r, r.t + 2}, pane_active_ ? tok::TabActiveIndicator : tok::BorderDefault);
-        }
+        if (t.active && pane_active_) pc.fill(Rect{r.l, r.t, r.r, r.t + 2}, tok::TabActiveIndicator);
+        // One rule between neighbours, shared by both.
+        if (i == 0 && lead() > 0) pc.fill(Rect{r.l - kRule, r.t, r.l, r.b}, tok::BorderDefault);
+        pc.fill(Rect{r.r, r.t, r.r + kRule, r.b}, tok::BorderDefault);
     }
 }
 

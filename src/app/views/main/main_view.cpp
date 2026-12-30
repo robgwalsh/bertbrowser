@@ -433,7 +433,7 @@ public:
     void arrange(Rect r) override {
         clamp(r.width());
         DockPanel::arrange(r);
-        main_.set_pane_left(r.l);
+        main_.set_pane_left(r.l - 1);  // the rule beside the panes, which the first tab's edge carries on
     }
 
 private:

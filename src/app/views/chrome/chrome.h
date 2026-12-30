@@ -36,7 +36,7 @@ public:
     ui::Widget* middle = nullptr; // takes what is left between it and the caption buttons (a toolbar)
     ui::Widget* after = nullptr;  // sized to its content, just after `middle`'s (the title bar's switchers)
     float left_slot = 0;          // the room `left` holds in the row; it may be drawn wider, over what follows
-    // The one pane's tabs, starting where the panes do (`pane_left`), so the active one stands on its page. Null
+    // The one pane's tabs, starting at the rule left of the panes (`pane_left`), so the active one stands on its page. Null
     // while the window is split: each pane then has its strip above it.
     TabStrip* tabs = nullptr;
     float pane_left = 0;
@@ -167,6 +167,10 @@ public:
 
 private:
     static constexpr float kButtons = 27.0f;  // the + button
+    static constexpr float kRule = 1.0f;      // after every tab
+    // And before the first, on the title bar, where it carries on the sidebar's rule. A pane's own strip starts
+    // against a splitter's rule already.
+    float lead() const { return in_title ? kRule : 0.0f; }
     ui::Rect close_rect(size_t i) const;  // a tab's close button
     void sync_bar();
     ui::ScrollBar h_{false};  // under the tabs when they do not all fit. Spec: FilePaneView.xaml (HorizontalScrollBarVisibility)

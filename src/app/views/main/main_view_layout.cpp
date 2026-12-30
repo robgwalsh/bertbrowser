@@ -190,7 +190,7 @@ void MainView::rebuild_layout(const json::Value& st) {
 void MainView::sync_tree_head() {
     if (!tree_head_) return;
     const bool strip = !title_->tabs && !pane_views_.empty() && pane_views_.front()->strip->flags.visible;
-    const float h = !strip ? TabView::nav_height() - 1 : TabStrip::kHeight;
+    const float h = !strip ? TabView::nav_height() - 1 : TabStrip::kHeight - 1;  // and the rule under it
     if (tree_head_->height == h) return;
     tree_head_->height = h;
     tree_head_->request_layout();

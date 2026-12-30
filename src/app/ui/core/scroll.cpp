@@ -218,8 +218,10 @@ void Splitter::arrange(Rect r) {
         child.measure_tree({to.width(), to.height()});
         child.arrange(to);
     };
-    if (children().size() > 0) place(*children()[0], horiz ? Rect{r.l, r.t, b.l, r.b} : Rect{r.l, r.t, r.r, b.t});
-    if (children().size() > 1) place(*children()[1], horiz ? Rect{b.r, r.t, r.r, r.b} : Rect{r.l, b.b, r.r, r.b});
+    // Both sides run up to the rule down the bar's middle, so nothing shows beside it; the bar only takes the mouse.
+    const float in = (thickness - 1.0f) * 0.5f;
+    if (children().size() > 0) place(*children()[0], horiz ? Rect{r.l, r.t, b.l + in, r.b} : Rect{r.l, r.t, r.r, b.t + in});
+    if (children().size() > 1) place(*children()[1], horiz ? Rect{b.r - in, r.t, r.r, r.b} : Rect{r.l, b.b - in, r.r, r.b});
 }
 
 void Splitter::paint_children(PaintContext& pc) {

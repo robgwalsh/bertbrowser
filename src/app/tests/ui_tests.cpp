@@ -310,8 +310,9 @@ TEST(splitter_drag_and_clamp) {
     second->style.bg = tok::SurfaceRaised;
     sp->set_position(200);
     auto* s = rig.set(std::move(sp));
-    expect_rect(first->bounds, 0, 0, 200, 300, "first");
-    expect_rect(second->bounds, 203, 0, 600, 300, "second");
+    // Each side reaches the one-pixel rule in the middle of the three-pixel bar.
+    expect_rect(first->bounds, 0, 0, 201, 300, "first");
+    expect_rect(second->bounds, 202, 0, 600, 300, "second");
     CHECK(rig.root.hit_test({201, 100}) == s);  // the bar is the splitter's
     CHECK(rig.root.hit_test({100, 100}) == first);
     CHECK(s->cursor_at({201, 100}) == Cursor::SizeWE);
@@ -327,7 +328,7 @@ TEST(splitter_drag_and_clamp) {
     CHECK_NEAR(s->position(), 600.0 - 3 - s->min_second, 0.01);
     rig.up({900, 100});
     rig.relayout();
-    expect_rect(first->bounds, 0, 0, 557, 300, "first after drag");
+    expect_rect(first->bounds, 0, 0, 558, 300, "first after drag");
     // A vertical splitter divides top from bottom.
     Rig rig2(300, 400);
     auto sp2 = std::make_unique<Splitter>(Orientation::Vertical);
@@ -335,8 +336,8 @@ TEST(splitter_drag_and_clamp) {
     auto* bottom = sp2->emplace<Panel>();
     sp2->set_position(100);
     rig2.set(std::move(sp2));
-    expect_rect(top->bounds, 0, 0, 300, 100, "top");
-    expect_rect(bottom->bounds, 0, 103, 300, 400, "bottom");
+    expect_rect(top->bounds, 0, 0, 300, 101, "top");
+    expect_rect(bottom->bounds, 0, 102, 300, 400, "bottom");
 }
 
 TEST(tree_view_expand_collapse_and_virtualisation) {
