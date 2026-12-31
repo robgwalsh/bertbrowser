@@ -3,6 +3,8 @@
 #include <cstring>
 
 int wmain(int argc, wchar_t** argv) {
+    // Unbuffered: a crash must not take the names of the tests before it along.
+    std::setvbuf(stdout, nullptr, _IONBF, 0);
     const HWND foreground_before = GetForegroundWindow();
     std::string filter;
     if (argc > 1) {

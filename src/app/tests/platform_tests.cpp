@@ -35,6 +35,14 @@ TEST(parked_window_never_reaches_the_screen) {
     CHECK_NEAR(rig.win.surface().width_dip(), 640.0, 0.01);
 }
 
+// CI's desktop is 1024x768: a window held to it is smaller than the test that reads its pixels believes.
+TEST(parked_window_is_as_big_as_asked_whatever_the_monitor) {
+    const int w = GetSystemMetrics(SM_CXVIRTUALSCREEN) + 200, h = GetSystemMetrics(SM_CYVIRTUALSCREEN) + 200;
+    Rig rig(w, h);
+    CHECK_EQ(rig.bitmap().width_px(), w);
+    CHECK_EQ(rig.bitmap().height_px(), h);
+}
+
 TEST(chrome_hit_tests_follow_widgets) {
     Rig rig(800, 500);
     auto dock = std::make_unique<DockPanel>();
